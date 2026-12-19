@@ -1,0 +1,14 @@
+[package]
+name = "veilid-bridge"
+version = "0.1.0"
+edition = "2021"
+description = "Local Veilid helper for Ophelia's Omniversal Synchronator"
+license = "MPL-2.0"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+veilid-core = "=0.5.8"

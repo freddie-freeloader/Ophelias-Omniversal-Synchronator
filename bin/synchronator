@@ -1,0 +1,97 @@
+#!/bin/sh
+# Launch one Synchronator peer: a local veilid-bridge plus the Guile CLI.
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+BRIDGE=${VEILID_BRIDGE:-"$ROOT/bridge/veilid-bridge/target/release/veilid-bridge"}
+GUILE=${GUILE:-guile}
+
+if [ ! -x "$BRIDGE" ]; then
+  echo "veilid-bridge is not built. Enter the devenv shell and run: build-bridge" >&2
+  exit 1
+fi
+
+cmd=${1:-}
+shift || true
+
+folder=""
+state=""
+sturdyref=""
+mode="read-write"
+refs=""
+listen_port=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --folder) folder=$2; shift 2 ;;
+    --state) state=$2; shift 2 ;;
+    --sturdyref) sturdyref=$2; shift 2 ;;
+    --mode) mode=$2; shift 2 ;;
+    --refs) refs=$2; shift 2 ;;
+    --listen-port) listen_port=$2; shift 2 ;;
+    *) echo "unknown argument: $1" >&2; exit 1 ;;
+  esac
+done
+
+if [ -z "$folder" ] || [ -z "$state" ]; then
+  echo "usage: synchronator share|join --folder DIR --state DIR [--sturdyref URI] [--mode read-only|read-write]" >&2
+  exit 1
+fi
+
+mkdir -p "$state" "$folder"
+socket="$state/veilid-bridge.sock"
+namespace="oos-$(basename "$state")-$$"
+if [ -z "$listen_port" ]; then
+  listen_port=$(python3 - <<'PY'
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()
+PY
+)
+fi
+
+"$BRIDGE" --socket "$socket" --state-dir "$state/veilid" --namespace "$namespace" --listen-port "$listen_port" \
+  >"$state/veilid-bridge.log" 2>&1 &
+bridge_pid=$!
+
+cleanup() {
+  kill "$bridge_pid" 2>/dev/null || true
+  wait "$bridge_pid" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+# Wait until the bridge socket appears.
+i=0
+while [ ! -S "$socket" ]; do
+  i=$((i + 1))
+  if [ "$i" -gt 100 ]; then
+    echo "veilid-bridge did not create $socket" >&2
+    cat "$state/veilid-bridge.log" >&2 || true
+    exit 1
+  fi
+  sleep 0.1
+done
+
+export GUILE_LOAD_PATH="$ROOT/scheme${GUILE_LOAD_PATH:+:$GUILE_LOAD_PATH}"
+
+case "$cmd" in
+  share)
+    "$GUILE" -L "$ROOT/scheme" "$ROOT/scheme/synchronator/cli.scm" \
+      share --folder "$folder" --state "$state" --socket "$socket" ${refs:+--refs "$refs"}
+    ;;
+  join)
+    if [ -z "$sturdyref" ]; then
+      echo "join requires --sturdyref" >&2
+      exit 1
+    fi
+    "$GUILE" -L "$ROOT/scheme" "$ROOT/scheme/synchronator/cli.scm" \
+      join --folder "$folder" --state "$state" --socket "$socket" \
+      --sturdyref "$sturdyref" --mode "$mode"
+    ;;
+  *)
+    echo "usage: synchronator share|join ..." >&2
+    exit 1
+    ;;
+esac
