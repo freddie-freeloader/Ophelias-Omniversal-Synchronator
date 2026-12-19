@@ -1,0 +1,5 @@
+/bridge/veilid-bridge/target/
+/.cache/
+/tmp/
+*.log
+.synchronator-state/

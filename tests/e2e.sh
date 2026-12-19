@@ -1,0 +1,198 @@
+#!/bin/sh
+# Two-peer Synchronator test over live Veilid private routes.
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+WORKDIR=${TMPDIR:-/tmp}/synchronator-e2e-$$
+mkdir -p "$WORKDIR"
+echo "workdir $WORKDIR"
+
+cleanup() {
+  if [ -n "${SHARE_PID:-}" ]; then kill "$SHARE_PID" 2>/dev/null || true; fi
+  if [ -n "${JOIN_PID:-}" ]; then kill "$JOIN_PID" 2>/dev/null || true; fi
+  if [ -n "${RO_PID:-}" ]; then kill "$RO_PID" 2>/dev/null || true; fi
+  if [ -n "${RO_BRIDGE_PID:-}" ]; then kill "$RO_BRIDGE_PID" 2>/dev/null || true; fi
+  # bin/synchronator starts a bridge and a Guile child; reap anything still
+  # attached to this test workdir.
+  pkill -f "$WORKDIR" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+wait_for() {
+  path=$1
+  seconds=$2
+  i=0
+  while [ ! -e "$path" ]; do
+    i=$((i + 1))
+    if [ "$i" -gt "$seconds" ]; then
+      echo "timed out waiting for $path" >&2
+      return 1
+    fi
+    sleep 1
+  done
+}
+
+wait_content() {
+  path=$1
+  expected=$2
+  seconds=$3
+  i=0
+  while true; do
+    if [ -f "$path" ] && [ "$(cat "$path")" = "$expected" ]; then
+      return 0
+    fi
+    i=$((i + 1))
+    if [ "$i" -gt "$seconds" ]; then
+      echo "timed out waiting for $path to equal '$expected'" >&2
+      echo "actual: $(cat "$path" 2>/dev/null || echo MISSING)" >&2
+      return 1
+    fi
+    sleep 1
+  done
+}
+
+fail() {
+  echo "FAIL: $*" >&2
+  echo "---- share log ----" >&2
+  cat "$WORKDIR/share.log" >&2 || true
+  echo "---- join log ----" >&2
+  cat "$WORKDIR/join.log" >&2 || true
+  echo "---- share bridge ----" >&2
+  cat "$WORKDIR/share-state/veilid-bridge.log" >&2 || true
+  echo "---- join bridge ----" >&2
+  cat "$WORKDIR/join-state/veilid-bridge.log" >&2 || true
+  echo "---- ro log ----" >&2
+  cat "$WORKDIR/ro.log" >&2 || true
+  exit 1
+}
+
+mkdir -p "$WORKDIR/share" "$WORKDIR/join" "$WORKDIR/ro"
+printf 'hello notes\n' > "$WORKDIR/share/note.txt"
+printf 'journal entry\n' > "$WORKDIR/share/journal.md"
+
+"$ROOT/bin/synchronator" share \
+  --folder "$WORKDIR/share" \
+  --state "$WORKDIR/share-state" \
+  --refs "$WORKDIR/refs.txt" \
+  --listen-port 24151 \
+  >"$WORKDIR/share.log" 2>&1 &
+SHARE_PID=$!
+
+wait_for "$WORKDIR/refs.txt" 180 || fail "share peer never minted sturdyrefs"
+RO_REF=$(sed -n 's/^read-only: //p' "$WORKDIR/refs.txt")
+RW_REF=$(sed -n 's/^read-write: //p' "$WORKDIR/refs.txt")
+[ -n "$RO_REF" ] && [ -n "$RW_REF" ] || fail "sturdyrefs missing"
+echo "minted sturdyrefs"
+
+"$ROOT/bin/synchronator" join \
+  --folder "$WORKDIR/join" \
+  --state "$WORKDIR/join-state" \
+  --sturdyref "$RW_REF" \
+  --mode read-write \
+  --listen-port 24152 \
+  >"$WORKDIR/join.log" 2>&1 &
+JOIN_PID=$!
+
+wait_content "$WORKDIR/join/note.txt" "hello notes" 120 || fail "initial sync of note.txt"
+wait_content "$WORKDIR/join/journal.md" "journal entry" 30 || fail "initial sync of journal.md"
+echo "initial sync ok"
+
+printf 'created on joiner\n' > "$WORKDIR/join/from-join.txt"
+wait_content "$WORKDIR/share/from-join.txt" "created on joiner" 60 || fail "create did not propagate"
+
+printf 'edited on share\n' > "$WORKDIR/share/note.txt"
+wait_content "$WORKDIR/join/note.txt" "edited on share" 60 || fail "edit did not propagate"
+
+rm "$WORKDIR/share/journal.md"
+i=0
+while [ -e "$WORKDIR/join/journal.md" ]; do
+  i=$((i + 1))
+  if [ "$i" -gt 60 ]; then fail "delete did not propagate"; fi
+  sleep 1
+done
+echo "create/edit/delete ok"
+
+# File larger than Veilid's 32 KiB app-message limit.
+dd if=/dev/urandom of="$WORKDIR/share/big.bin" bs=1024 count=80 status=none
+i=0
+while true; do
+  if [ -f "$WORKDIR/join/big.bin" ] && cmp -s "$WORKDIR/share/big.bin" "$WORKDIR/join/big.bin"; then
+    break
+  fi
+  i=$((i + 1))
+  if [ "$i" -gt 90 ]; then fail "chunked file larger than 32KiB did not sync"; fi
+  sleep 1
+done
+echo "chunked large file ok"
+
+# Concurrent edits of the same path.
+printf 'share version\n' > "$WORKDIR/share/conflict.txt"
+printf 'join version\n' > "$WORKDIR/join/conflict.txt"
+i=0
+found=0
+while [ "$i" -le 60 ]; do
+  if ls "$WORKDIR/join"/conflict.txt.sync-conflict-* >/dev/null 2>&1; then
+    found=1
+    break
+  fi
+  i=$((i + 1))
+  sleep 1
+done
+[ "$found" -eq 1 ] || fail "concurrent edit did not produce a .sync-conflict file"
+echo "conflict handling ok"
+
+"$ROOT/bin/synchronator" join \
+  --folder "$WORKDIR/ro" \
+  --state "$WORKDIR/ro-state" \
+  --sturdyref "$RO_REF" \
+  --mode read-only \
+  --listen-port 24153 \
+  >"$WORKDIR/ro.log" 2>&1 &
+RO_PID=$!
+
+wait_content "$WORKDIR/ro/note.txt" "edited on share" 180 || fail "read-only peer did not pull"
+grep -q "enlivened remote folder capability (read)" "$WORKDIR/ro.log" || fail "read-only join did not receive a read capability"
+printf 'read-only write attempt\n' > "$WORKDIR/ro/should-not-push.txt"
+sleep 8
+if grep -q "push new should-not-push.txt" "$WORKDIR/ro.log"; then
+  fail "read-only peer attempted to push a local write"
+fi
+if [ -e "$WORKDIR/share/should-not-push.txt" ]; then
+  fail "read-only peer was able to push a write"
+fi
+
+# Direct capability check: write-file on the read-only sturdyref must fail.
+RO_STATE="$WORKDIR/ro-reject-state"
+mkdir -p "$RO_STATE"
+"$ROOT/bridge/veilid-bridge/target/release/veilid-bridge" \
+  --socket "$RO_STATE/veilid-bridge.sock" \
+  --state-dir "$RO_STATE/veilid" \
+  --namespace "oos-ro-reject-$$" \
+  --listen-port 24154 \
+  >"$RO_STATE/veilid-bridge.log" 2>&1 &
+RO_BRIDGE_PID=$!
+i=0
+while [ ! -S "$RO_STATE/veilid-bridge.sock" ]; do
+  i=$((i + 1))
+  if [ "$i" -gt 100 ]; then fail "ro-reject bridge did not start"; fi
+  sleep 0.1
+done
+if ! GUILE_LOAD_PATH="$ROOT/scheme" guile -L "$ROOT/scheme" "$ROOT/tests/ro-reject.scm" \
+    --state "$RO_STATE" \
+    --socket "$RO_STATE/veilid-bridge.sock" \
+    --sturdyref "$RO_REF" \
+    >"$WORKDIR/ro-reject.log" 2>&1; then
+  cat "$WORKDIR/ro-reject.log" >&2 || true
+  fail "read-only write-file was not rejected"
+fi
+kill "$RO_BRIDGE_PID" 2>/dev/null || true
+grep -q "read-only write rejected" "$WORKDIR/ro-reject.log" || fail "missing rejection message"
+if [ -e "$WORKDIR/share/nope.txt" ]; then
+  fail "read-only write-file created a file on the share"
+fi
+echo "read-only enforcement ok"
+
+# The read-only capability rejects writes at the actor boundary. The share
+# folder must not contain the RO peer's local-only file.
+echo "PASS: live Veilid two-peer sync"
+echo "logs in $WORKDIR"
