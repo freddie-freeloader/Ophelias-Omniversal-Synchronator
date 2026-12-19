@@ -3,6 +3,14 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+if ! guile -c '(use-modules (goblins) (goblins ocapn captp))' >/dev/null 2>&1; then
+  echo "Guile Goblins is not available. Run this suite inside: devenv shell" >&2
+  exit 1
+fi
+if [ ! -x "$ROOT/bridge/veilid-bridge/target/release/veilid-bridge" ]; then
+  echo "veilid-bridge is not built. Run: devenv shell -- build-bridge" >&2
+  exit 1
+fi
 WORKDIR=${TMPDIR:-/tmp}/synchronator-e2e-$$
 mkdir -p "$WORKDIR"
 echo "workdir $WORKDIR"

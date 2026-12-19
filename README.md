@@ -36,24 +36,36 @@ CLI / peer
 
 ## Prerequisites
 
-On Ubuntu 24.04 this repo's setup script installs or builds:
-
-- Guile 3.0
-- Guile Fibers 1.4.3, guile-websocket 0.2.1, Spritely Goblins 0.18.0
-- Rust stable with `rustc` >= 1.89 (`veilid-core` 0.5.8)
-- capnproto
-
-Guile libraries are installed with `--prefix=/usr` so they land on Ubuntu's
-Guile 3.0 load path.
+The development environment is declared with [devenv](https://devenv.sh).
+Install [Nix](https://nixos.org/download/) and devenv, then enter the shell:
 
 ```sh
-./scripts/setup.sh
+devenv shell
+```
+
+That environment provides:
+
+- Guile 3.0
+- Spritely Goblins and its Guile dependencies (Fibers, gcrypt, GnuTLS, websocket)
+- a Rust toolchain new enough for `veilid-core` 0.5.8 (`rustc` >= 1.89)
+- Cap'n Proto, pkg-config, and the other native libraries the bridge needs
+
+direnv users can `direnv allow` and let `.envrc` load the same shell.
+
+Build the local Veilid helper once after entering the environment:
+
+```sh
+build-bridge
 ```
 
 The bridge binary is written to
 `bridge/veilid-bridge/target/release/veilid-bridge`.
+`devenv.lock` pins the Nix inputs used to realize this environment.
 
 ## CLI
+
+Run these commands from `devenv shell`, or prefix them with
+`devenv shell --`.
 
 Share a folder. The process prints a read-only sturdyref and a read-write
 sturdyref, and keeps running:
@@ -95,14 +107,14 @@ Unit tests cover framing, JSON, and the local read-only capability wrapper.
 They do not use Veilid:
 
 ```sh
-./tests/unit-framing.scm
-./tests/unit-capability.scm
+devenv shell -- test-unit
 ```
 
 The end-to-end suite starts two or more live Veilid peers on separate folders:
 
 ```sh
-./tests/e2e.sh
+devenv shell -- build-bridge
+devenv shell -- test-e2e
 ```
 
 It checks initial sync, create/edit/delete propagation, an 80 KiB file
@@ -111,9 +123,11 @@ direct read-only `write-file` rejection.
 
 ## What was verified live
 
-On this development VM, Veilid bootstrap attached (`AttachedFull` /
-`AttachedStrong`, `public_internet_ready=#t`) and private routes were
-allocated. `./tests/e2e.sh` then passed over those live private routes:
+On this development VM, Nix 2.36.1 and devenv 2.4.0 were installed, then
+`devenv shell` realized Guile 3.0.11, Goblins 0.18.0, and rustc 1.99.1.
+`build-bridge` compiled `veilid-bridge` inside that shell. `test-unit`
+passed. Veilid bootstrap attached and `test-e2e` passed over live private
+routes:
 
 - initial sync of existing files
 - create, edit, and delete propagation

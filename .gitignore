@@ -3,3 +3,9 @@
 /tmp/
 *.log
 .synchronator-state/
+
+# devenv / direnv
+.devenv*
+.direnv/
+devenv.local.nix
+devenv.local.yaml

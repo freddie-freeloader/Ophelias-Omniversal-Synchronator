@@ -7,7 +7,7 @@ BRIDGE=${VEILID_BRIDGE:-"$ROOT/bridge/veilid-bridge/target/release/veilid-bridge
 GUILE=${GUILE:-guile}
 
 if [ ! -x "$BRIDGE" ]; then
-  echo "veilid-bridge is not built. Run scripts/setup.sh first." >&2
+  echo "veilid-bridge is not built. Enter the devenv shell and run: build-bridge" >&2
   exit 1
 fi
 
