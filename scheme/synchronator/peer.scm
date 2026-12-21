@@ -8,6 +8,7 @@
   #:use-module (goblins ocapn captp)
   #:use-module (goblins ocapn ids)
   #:use-module (synchronator bridge)
+  #:use-module (synchronator identity)
   #:use-module (synchronator netlayer)
   #:use-module (synchronator sync)
   #:use-module (synchronator fs)
@@ -30,13 +31,25 @@
         (error "promise broken" (cdar box)))
        (else (car box))))))
 
-(define (load-or-create-designator state-dir)
-  (let ((path (join-path state-dir "designator")))
-    (if (file-exists? path)
-        (string-trim-both (read-text-file path))
-        (let ((designator (make-veilid-designator)))
-          (write-text-file path designator)
-          designator))))
+(define (publish-route! bridge record-key owner blob)
+  (bridge-dht-publish bridge record-key owner blob)
+  (format #t "published Veilid route blob to DHT ~a (~a bytes)\n"
+          record-key (bytevector-length blob))
+  (force-output))
+
+(define (ensure-share-dht! bridge state-dir)
+  (let* ((saved (load-dht-identity state-dir))
+         (ensured (if saved
+                      (bridge-dht-ensure bridge
+                                         #:record-key (car saved)
+                                         #:owner (cdr saved))
+                      (bridge-dht-ensure bridge)))
+         (record-key (car ensured))
+         (owner (cdr ensured)))
+    (save-dht-identity state-dir record-key owner)
+    (format #t "DHT record ready: ~a\n" record-key)
+    (force-output)
+    (cons record-key owner)))
 
 (define (start-peer state-dir socket-path)
   (ensure-directory state-dir)
@@ -60,42 +73,80 @@
                (vat (spawn-vat #:name "synchronator")))
           (values bridge vat designator route-blob route-id))))))
 
-(define (spawn-network vat bridge designator route-blob route-id)
+(define* (spawn-network vat bridge designator route-blob route-id
+                        #:key dht-key publish-route!)
   (with-vat vat
-    (let* ((netlayer (spawn ^veilid-netlayer bridge designator route-blob route-id vat))
+    (let* ((netlayer (spawn ^veilid-netlayer bridge designator route-blob route-id vat
+                            #:dht-key dht-key
+                            #:publish-route! publish-route!))
            (mycapn (spawn-mycapn netlayer)))
       (values netlayer mycapn))))
+
+(define (register-or-restore mycapn obj saved-ref)
+  (if saved-ref
+      (let* ((registry ($ mycapn 'get-registry))
+             (swiss (sturdyref-swiss saved-ref)))
+        ($ registry 'register obj swiss)
+        saved-ref)
+      (ocapn-id->string ($ mycapn 'register obj 'veilid))))
 
 (define (run-share folder state-dir socket-path refs-path)
   (ensure-directory folder)
   (call-with-values (lambda () (start-peer state-dir socket-path))
     (lambda (bridge vat designator route-blob route-id)
-      (call-with-values (lambda () (spawn-network vat bridge designator route-blob route-id))
-        (lambda (netlayer mycapn)
-          (let* ((host+ro
-                  (with-vat vat
-                    (let ((host (spawn ^folder-host folder)))
-                      (list host (read-only-facet host)))))
-                 (rw-sref (wait-vow vat
-                                    (with-vat vat
-                                      ($ mycapn 'register (car host+ro) 'veilid))
-                                    30))
-                 (ro-sref (wait-vow vat
-                                    (with-vat vat
-                                      ($ mycapn 'register (cadr host+ro) 'veilid))
-                                    30))
-                 (text (format #f "read-only: ~a\nread-write: ~a\n"
-                               (ocapn-id->string ro-sref)
-                               (ocapn-id->string rw-sref))))
-            (display text)
+      (let* ((dht (ensure-share-dht! bridge state-dir))
+             (record-key (car dht))
+             (owner (cdr dht)))
+        (publish-route! bridge record-key owner route-blob)
+        (call-with-values
+            (lambda ()
+              (spawn-network vat bridge designator route-blob route-id
+                             #:dht-key record-key
+                             #:publish-route!
+                             (lambda (blob)
+                               (publish-route! bridge record-key owner blob))))
+          (lambda (netlayer mycapn)
+            (let* ((saved (load-sturdyrefs state-dir))
+                   (host+ro
+                    (with-vat vat
+                      (let ((host (spawn ^folder-host folder)))
+                        (list host (read-only-facet host)))))
+                   (rw-sref
+                    (if saved
+                        (with-vat vat
+                          (register-or-restore mycapn (car host+ro) (cdr saved)))
+                        (ocapn-id->string
+                         (wait-vow vat
+                                   (with-vat vat
+                                     ($ mycapn 'register (car host+ro) 'veilid))
+                                   30))))
+                   (ro-sref
+                    (if saved
+                        (with-vat vat
+                          (register-or-restore mycapn (cadr host+ro) (car saved)))
+                        (ocapn-id->string
+                         (wait-vow vat
+                                   (with-vat vat
+                                     ($ mycapn 'register (cadr host+ro) 'veilid))
+                                   30))))
+                   (text (format #f "read-only: ~a\nread-write: ~a\n"
+                                 ro-sref rw-sref)))
+              (save-sturdyrefs state-dir ro-sref rw-sref)
+              (display text)
+              (force-output)
+              (when refs-path
+                (write-text-file refs-path text)))
+            (format #t "sharing ~a\n" folder)
             (force-output)
-            (when refs-path
-              (write-text-file refs-path text)))
-          (format #t "sharing ~a\n" folder)
-          (force-output)
-          (let loop ()
-            (sleep 3600)
-            (loop)))))))
+            (let loop ()
+              (sleep 3600)
+              (loop))))))))
+
+(define (enliven-remote vat mycapn sturdyref timeout-s)
+  (wait-vow vat
+            (with-vat vat
+              ($ mycapn 'enliven (string->ocapn-id sturdyref)))
+            timeout-s))
 
 (define (run-join folder state-dir socket-path sturdyref mode)
   (ensure-directory folder)
@@ -104,10 +155,14 @@
     (lambda (bridge vat designator route-blob route-id)
       (call-with-values (lambda () (spawn-network vat bridge designator route-blob route-id))
         (lambda (netlayer mycapn)
-          (let ((remote (wait-vow vat
-                                  (with-vat vat
-                                    ($ mycapn 'enliven (string->ocapn-id sturdyref)))
-                                  180)))
+          (define remote #f)
+          (define (connect!)
+            (with-vat vat
+              ($ netlayer 'reset-sessions))
+            ;; Give CapTP a moment to sever the halted sessions so mycapn
+            ;; does not reuse a dead connection to the same sturdyref location.
+            (sleep 1)
+            (set! remote (enliven-remote vat mycapn sturdyref 180))
             (let ((access (wait-vow vat
                                     (with-vat vat (<- remote 'access))
                                     60)))
@@ -116,14 +171,26 @@
               (when (and (string=? mode "read-only") (not (eq? access 'read)))
                 (error "read-only join received a writable capability" access))
               (when (and (string=? mode "read-write") (not (eq? access 'read-write)))
-                (error "read-write join received a non-writable capability" access)))
-            (let loop ()
-              (catch #t
-                (lambda ()
-                  (sync-once vat remote folder state-dir
-                             #:peer-label mode))
-                (lambda (key . args)
-                  (format (current-error-port) "sync error: ~a ~a\n" key args)
-                  (force-output (current-error-port))))
-              (sleep 1)
-              (loop))))))))
+                (error "read-write join received a non-writable capability" access))
+              access))
+          (connect!)
+          (let loop ()
+            (catch #t
+              (lambda ()
+                (sync-once vat remote folder state-dir
+                           #:peer-label mode))
+              (lambda (key . args)
+                (format (current-error-port) "sync error: ~a ~a\n" key args)
+                (force-output (current-error-port))
+                (catch #t
+                  (lambda ()
+                    (format #t "reconnecting with the original sturdyref\n")
+                    (force-output)
+                    (connect!))
+                  (lambda (reconnect-key . reconnect-args)
+                    (format (current-error-port)
+                            "reconnect failed: ~a ~a\n"
+                            reconnect-key reconnect-args)
+                    (force-output (current-error-port))))))
+            (sleep 1)
+            (loop)))))))
