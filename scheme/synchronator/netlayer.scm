@@ -25,6 +25,7 @@
   #:use-module (synchronator bridge)
   #:use-module (synchronator framing)
   #:use-module (synchronator bytes)
+  #:use-module (synchronator status)
   #:export (^veilid-netlayer
             make-veilid-designator
             route-blob->hint
@@ -147,6 +148,7 @@
                        "DHT route refresh failed for ~a: ~a ~a\n"
                        remote-designator key args)
                (force-output (current-error-port))
+               (status-log! "route" "DHT route refresh failed")
                #f)))))
 
   (define (lookup-route designator* blob)
@@ -190,7 +192,9 @@
           (forget-route remote-designator)
           (let ((fresh (refresh-remote-blob! remote-designator)))
             (when (and fresh (bytevector? fresh))
-              (set-car! remote-blob-box fresh)))
+              (set-car! remote-blob-box fresh)
+              (status-set! 'dht-status "resolved")
+              (status-log! "route" "route refreshed from DHT")))
           (if (>= attempt 10)
               (begin
                 (format (current-error-port)
@@ -301,12 +305,15 @@
   (define (rotate-our-route!)
     (format (current-error-port) "local Veilid route died; allocating a new private route\n")
     (force-output (current-error-port))
+    (status-log! "route" "local Veilid route died; allocating a new private route")
     (call-with-values (lambda () (bridge-new-route bridge))
       (lambda (new-id new-blob)
         (with-mutex route-mutex
           (set! our-route-id new-id)
           (set! our-route-blob new-blob)
           (hash-clear! routes))
+        (status-set! 'route-ready #t)
+        (status-set! 'route-bytes (bytevector-length new-blob))
         (when publish-route!
           (catch #t
             (lambda ()
@@ -314,11 +321,16 @@
               (format (current-error-port)
                       "published rotated route blob to DHT (~a bytes)\n"
                       (bytevector-length new-blob))
-              (force-output (current-error-port)))
+              (force-output (current-error-port))
+              (status-set! 'dht-published #t)
+              (status-set! 'dht-published-at (current-time))
+              (status-set! 'dht-status "published")
+              (status-log! "route" "published rotated route blob to DHT"))
             (lambda (key . args)
               (format (current-error-port)
                       "failed to publish rotated route: ~a ~a\n" key args)
-              (force-output (current-error-port))))))))
+              (force-output (current-error-port))
+              (status-log! "route" "failed to publish rotated route")))))))
 
   (bridge-set-event-handler!
    bridge
@@ -366,6 +378,9 @@
                   "resolved DHT route for ~a (~a bytes)\n"
                   record-key (bytevector-length blob))
           (force-output (current-error-port))
+          (status-set! 'dht-record record-key)
+          (status-set! 'dht-status "resolved")
+          (status-log! "route" "resolved DHT route")
           (values blob record-key)))
        (route-hint
         (values (hint->route-blob route-hint) #f))

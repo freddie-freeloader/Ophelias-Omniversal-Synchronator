@@ -11,6 +11,7 @@
             bridge-request
             bridge-set-event-handler!
             bridge-wait-attached
+            bridge-status
             bridge-new-route
             bridge-import-route
             bridge-app-message
@@ -167,6 +168,9 @@
 
 (define (bridge-wait-attached client timeout-ms)
   (bridge-request client "wait_attached" (cons "timeout_ms" timeout-ms)))
+
+(define (bridge-status client)
+  (bridge-request client "status"))
 
 (define (bridge-new-route client)
   (let ((reply (bridge-request client "new_route")))

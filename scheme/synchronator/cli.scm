@@ -10,6 +10,13 @@
       (cadr rest))
      (else (loop (cdr rest))))))
 
+(define (flag? args name)
+  (and (member name args) #t))
+
+(define (ui-port-arg args)
+  (or (opt args "--ui-port")
+      (and (flag? args "--ui") "8384")))
+
 (define (main args)
   (when (null? args)
     (error "missing command"))
@@ -20,13 +27,15 @@
       (run-share (opt rest "--folder")
                  (opt rest "--state")
                  (opt rest "--socket")
-                 (opt rest "--refs")))
+                 (opt rest "--refs")
+                 (ui-port-arg rest)))
      ((string=? cmd "join")
       (run-join (opt rest "--folder")
                 (opt rest "--state")
                 (opt rest "--socket")
                 (opt rest "--sturdyref")
-                (or (opt rest "--mode") "read-write")))
+                (or (opt rest "--mode") "read-write")
+                (ui-port-arg rest)))
      (else (error "unknown command" cmd)))))
 
 (main (cdr (command-line)))

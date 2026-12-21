@@ -20,6 +20,7 @@ sturdyref=""
 mode="read-write"
 refs=""
 listen_port=""
+ui_port=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -29,12 +30,27 @@ while [ $# -gt 0 ]; do
     --mode) mode=$2; shift 2 ;;
     --refs) refs=$2; shift 2 ;;
     --listen-port) listen_port=$2; shift 2 ;;
+    --ui-port) ui_port=$2; shift 2 ;;
+    --ui)
+      ui_port=${ui_port:-8384}
+      if [ $# -gt 1 ] && printf '%s' "$2" | grep -Eq '^[0-9]+$'; then
+        ui_port=$2
+        shift
+      elif [ $# -gt 1 ] && printf '%s' "$2" | grep -Eq '^(127\.0\.0\.1|localhost):[0-9]+$'; then
+        ui_port=${2##*:}
+        shift
+      elif [ $# -gt 1 ] && printf '%s' "$2" | grep -q ':'; then
+        echo "status UI binds only to 127.0.0.1" >&2
+        exit 1
+      fi
+      shift
+      ;;
     *) echo "unknown argument: $1" >&2; exit 1 ;;
   esac
 done
 
 if [ -z "$folder" ] || [ -z "$state" ]; then
-  echo "usage: synchronator share|join --folder DIR --state DIR [--sturdyref URI] [--mode read-only|read-write]" >&2
+  echo "usage: synchronator share|join --folder DIR --state DIR [--sturdyref URI] [--mode read-only|read-write] [--ui-port PORT]" >&2
   exit 1
 fi
 
@@ -83,11 +99,13 @@ while [ ! -S "$socket" ]; do
 done
 
 export GUILE_LOAD_PATH="$ROOT/scheme${GUILE_LOAD_PATH:+:$GUILE_LOAD_PATH}"
+export SYNCHRONATOR_ROOT="$ROOT"
 
 case "$cmd" in
   share)
     "$GUILE" -L "$ROOT/scheme" "$ROOT/scheme/synchronator/cli.scm" \
-      share --folder "$folder" --state "$state" --socket "$socket" ${refs:+--refs "$refs"} &
+      share --folder "$folder" --state "$state" --socket "$socket" \
+      ${refs:+--refs "$refs"} ${ui_port:+--ui-port "$ui_port"} &
     guile_pid=$!
     wait "$guile_pid"
     ;;
@@ -98,7 +116,8 @@ case "$cmd" in
     fi
     "$GUILE" -L "$ROOT/scheme" "$ROOT/scheme/synchronator/cli.scm" \
       join --folder "$folder" --state "$state" --socket "$socket" \
-      --sturdyref "$sturdyref" --mode "$mode" &
+      --sturdyref "$sturdyref" --mode "$mode" \
+      ${ui_port:+--ui-port "$ui_port"} &
     guile_pid=$!
     wait "$guile_pid"
     ;;

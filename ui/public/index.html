@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ophelia's Omniversal Synchronator</title>
+  <link rel="stylesheet" href="/flowers.css">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div id="root"></div>
+  <script src="/elm.js"></script>
+  <script>
+    const app = Elm.Main.init({ node: document.getElementById("root") });
+    app.ports.setTheme.subscribe((theme) => {
+      document.documentElement.setAttribute("data-theme", theme);
+    });
+    app.ports.copyText.subscribe((value) => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).catch(() => {
+          fallbackCopy(value);
+        });
+      } else {
+        fallbackCopy(value);
+      }
+    });
+    function fallbackCopy(value) {
+      const area = document.createElement("textarea");
+      area.value = value;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+  </script>
+</body>
+</html>
