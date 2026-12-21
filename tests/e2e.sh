@@ -16,10 +16,10 @@ mkdir -p "$WORKDIR"
 echo "workdir $WORKDIR"
 
 cleanup() {
-  if [ -n "${SHARE_PID:-}" ]; then kill "$SHARE_PID" 2>/dev/null || true; fi
-  if [ -n "${JOIN_PID:-}" ]; then kill "$JOIN_PID" 2>/dev/null || true; fi
-  if [ -n "${RO_PID:-}" ]; then kill "$RO_PID" 2>/dev/null || true; fi
-  if [ -n "${RO_BRIDGE_PID:-}" ]; then kill "$RO_BRIDGE_PID" 2>/dev/null || true; fi
+  stop_pid "${SHARE_PID:-}"
+  stop_pid "${JOIN_PID:-}"
+  stop_pid "${RO_PID:-}"
+  stop_pid "${RO_BRIDGE_PID:-}"
   # bin/synchronator starts a bridge and a Guile child; reap anything still
   # attached to this test workdir.
   pkill -f "$WORKDIR" 2>/dev/null || true
@@ -59,12 +59,32 @@ wait_content() {
   done
 }
 
+stop_pid() {
+  pid=$1
+  [ -n "$pid" ] || return 0
+  kill "$pid" 2>/dev/null || true
+  i=0
+  while kill -0 "$pid" 2>/dev/null; do
+    i=$((i + 1))
+    if [ "$i" -gt 25 ]; then
+      kill -9 "$pid" 2>/dev/null || true
+      break
+    fi
+    sleep 0.2
+  done
+  wait "$pid" 2>/dev/null || true
+}
+
 fail() {
   echo "FAIL: $*" >&2
   echo "---- share log ----" >&2
   cat "$WORKDIR/share.log" >&2 || true
+  echo "---- share restart log ----" >&2
+  cat "$WORKDIR/share-restart.log" >&2 || true
   echo "---- join log ----" >&2
   cat "$WORKDIR/join.log" >&2 || true
+  echo "---- ro-reject restart ----" >&2
+  cat "$WORKDIR/ro-reject-restart.log" >&2 || true
   echo "---- share bridge ----" >&2
   cat "$WORKDIR/share-state/veilid-bridge.log" >&2 || true
   echo "---- join bridge ----" >&2
@@ -90,7 +110,9 @@ wait_for "$WORKDIR/refs.txt" 180 || fail "share peer never minted sturdyrefs"
 RO_REF=$(sed -n 's/^read-only: //p' "$WORKDIR/refs.txt")
 RW_REF=$(sed -n 's/^read-write: //p' "$WORKDIR/refs.txt")
 [ -n "$RO_REF" ] && [ -n "$RW_REF" ] || fail "sturdyrefs missing"
-echo "minted sturdyrefs"
+echo "$RO_REF" | grep -q "dht=" || fail "read-only sturdyref is not DHT-backed"
+echo "$RW_REF" | grep -q "dht=" || fail "read-write sturdyref is not DHT-backed"
+echo "minted DHT-backed sturdyrefs"
 
 "$ROOT/bin/synchronator" join \
   --folder "$WORKDIR/join" \
@@ -200,7 +222,73 @@ if [ -e "$WORKDIR/share/nope.txt" ]; then
 fi
 echo "read-only enforcement ok"
 
-# The read-only capability rejects writes at the actor boundary. The share
-# folder must not contain the RO peer's local-only file.
+# Restart the sharing peer. It must allocate a new private route, republish
+# that route to the same DHT record, and keep the original sturdyrefs valid.
+echo "restarting share peer"
+stop_pid "$SHARE_PID"
+SHARE_PID=""
+# The wrapper's trap should reap the bridge, but also clear any leftover
+# Guile/bridge processes that still hold the share state directory.
+pkill -f "$WORKDIR/share-state" 2>/dev/null || true
+sleep 2
+rm -f "$WORKDIR/refs.txt"
+"$ROOT/bin/synchronator" share \
+  --folder "$WORKDIR/share" \
+  --state "$WORKDIR/share-state" \
+  --refs "$WORKDIR/refs.txt" \
+  --listen-port 24151 \
+  >"$WORKDIR/share-restart.log" 2>&1 &
+SHARE_PID=$!
+
+wait_for "$WORKDIR/refs.txt" 180 || fail "restarted share peer never reprinted sturdyrefs"
+RO_REF_RESTART=$(sed -n 's/^read-only: //p' "$WORKDIR/refs.txt")
+RW_REF_RESTART=$(sed -n 's/^read-write: //p' "$WORKDIR/refs.txt")
+[ "$RO_REF_RESTART" = "$RO_REF" ] || fail "read-only sturdyref changed after restart"
+[ "$RW_REF_RESTART" = "$RW_REF" ] || fail "read-write sturdyref changed after restart"
+grep -q "published Veilid route blob to DHT" "$WORKDIR/share-restart.log" || fail "restarted share did not publish its route to DHT"
+echo "share restart reprinted the original sturdyrefs"
+
+printf 'after restart\n' > "$WORKDIR/share/after-restart.txt"
+wait_content "$WORKDIR/join/after-restart.txt" "after restart" 240 || fail "joiner did not reconnect with the original sturdyref"
+echo "reconnect with original sturdyref ok"
+
+wait_content "$WORKDIR/ro/after-restart.txt" "after restart" 180 || fail "read-only peer did not pull after restart"
+printf 'read-only write after restart\n' > "$WORKDIR/ro/should-not-push-after-restart.txt"
+sleep 8
+if [ -e "$WORKDIR/share/should-not-push-after-restart.txt" ]; then
+  fail "read-only peer pushed a write after restart"
+fi
+
+# Direct capability check against the original read-only sturdyref.
+RO_STATE="$WORKDIR/ro-reject-restart-state"
+mkdir -p "$RO_STATE"
+"$ROOT/bridge/veilid-bridge/target/release/veilid-bridge" \
+  --socket "$RO_STATE/veilid-bridge.sock" \
+  --state-dir "$RO_STATE/veilid" \
+  --namespace "oos-ro-reject-restart-$$" \
+  --listen-port 24155 \
+  >"$RO_STATE/veilid-bridge.log" 2>&1 &
+RO_BRIDGE_PID=$!
+i=0
+while [ ! -S "$RO_STATE/veilid-bridge.sock" ]; do
+  i=$((i + 1))
+  if [ "$i" -gt 100 ]; then fail "restart ro-reject bridge did not start"; fi
+  sleep 0.1
+done
+if ! GUILE_LOAD_PATH="$ROOT/scheme" guile -L "$ROOT/scheme" "$ROOT/tests/ro-reject.scm" \
+    --state "$RO_STATE" \
+    --socket "$RO_STATE/veilid-bridge.sock" \
+    --sturdyref "$RO_REF" \
+    >"$WORKDIR/ro-reject-restart.log" 2>&1; then
+  cat "$WORKDIR/ro-reject-restart.log" >&2 || true
+  fail "read-only write-file was not rejected after restart"
+fi
+kill "$RO_BRIDGE_PID" 2>/dev/null || true
+grep -q "read-only write rejected" "$WORKDIR/ro-reject-restart.log" || fail "missing post-restart rejection message"
+if [ -e "$WORKDIR/share/nope.txt" ]; then
+  fail "read-only write-file created a file on the share after restart"
+fi
+echo "read-only enforcement after restart ok"
+
 echo "PASS: live Veilid two-peer sync"
 echo "logs in $WORKDIR"

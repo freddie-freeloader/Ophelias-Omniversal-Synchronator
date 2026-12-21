@@ -40,7 +40,10 @@ fi
 
 mkdir -p "$state" "$folder"
 socket="$state/veilid-bridge.sock"
-namespace="oos-$(basename "$state")-$$"
+# Keep the Veilid namespace stable across restarts so --state can reopen
+# the same node store. Uniqueness comes from the state directory path.
+state_id=$(printf '%s' "$state" | sha256sum | awk '{print substr($1,1,12)}')
+namespace="oos-${state_id}"
 if [ -z "$listen_port" ]; then
   listen_port=$(python3 - <<'PY'
 import socket
@@ -56,7 +59,12 @@ fi
   >"$state/veilid-bridge.log" 2>&1 &
 bridge_pid=$!
 
+guile_pid=""
 cleanup() {
+  if [ -n "$guile_pid" ]; then
+    kill "$guile_pid" 2>/dev/null || true
+    wait "$guile_pid" 2>/dev/null || true
+  fi
   kill "$bridge_pid" 2>/dev/null || true
   wait "$bridge_pid" 2>/dev/null || true
 }
@@ -79,7 +87,9 @@ export GUILE_LOAD_PATH="$ROOT/scheme${GUILE_LOAD_PATH:+:$GUILE_LOAD_PATH}"
 case "$cmd" in
   share)
     "$GUILE" -L "$ROOT/scheme" "$ROOT/scheme/synchronator/cli.scm" \
-      share --folder "$folder" --state "$state" --socket "$socket" ${refs:+--refs "$refs"}
+      share --folder "$folder" --state "$state" --socket "$socket" ${refs:+--refs "$refs"} &
+    guile_pid=$!
+    wait "$guile_pid"
     ;;
   join)
     if [ -z "$sturdyref" ]; then
@@ -88,7 +98,9 @@ case "$cmd" in
     fi
     "$GUILE" -L "$ROOT/scheme" "$ROOT/scheme/synchronator/cli.scm" \
       join --folder "$folder" --state "$state" --socket "$socket" \
-      --sturdyref "$sturdyref" --mode "$mode"
+      --sturdyref "$sturdyref" --mode "$mode" &
+    guile_pid=$!
+    wait "$guile_pid"
     ;;
   *)
     echo "usage: synchronator share|join ..." >&2

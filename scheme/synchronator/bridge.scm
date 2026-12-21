@@ -16,6 +16,9 @@
             bridge-app-message
             bridge-app-call
             bridge-app-call-reply
+            bridge-dht-ensure
+            bridge-dht-publish
+            bridge-dht-get
             bv->b64
             b64->bv))
 
@@ -189,3 +192,25 @@
   (bridge-request client "app_call_reply"
                   (cons "call_id" call-id)
                   (cons "payload" (bv->b64 payload))))
+
+(define* (bridge-dht-ensure client #:key record-key owner)
+  "Create or reopen a DHT record. Returns (record-key . owner)."
+  (let ((reply (apply bridge-request
+                      client
+                      "dht_ensure"
+                      (append (if record-key (list (cons "record_key" record-key)) '())
+                              (if owner (list (cons "owner" owner)) '())))))
+    (cons (alist-ref* reply "record_key")
+          (alist-ref* reply "owner"))))
+
+(define (bridge-dht-publish client record-key owner blob)
+  (bridge-request client "dht_publish"
+                  (cons "record_key" record-key)
+                  (cons "owner" owner)
+                  (cons "blob" (bv->b64 blob))))
+
+(define* (bridge-dht-get client record-key #:optional (force-refresh #t))
+  (b64->bv (alist-ref* (bridge-request client "dht_get"
+                                       (cons "record_key" record-key)
+                                       (cons "force_refresh" force-refresh))
+                       "blob")))

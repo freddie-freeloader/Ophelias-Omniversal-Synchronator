@@ -44,6 +44,7 @@
       set -eu
       "$DEVENV_ROOT/tests/unit-framing.scm"
       "$DEVENV_ROOT/tests/unit-capability.scm"
+      "$DEVENV_ROOT/tests/unit-identity.scm"
     '';
   };
 
@@ -76,7 +77,7 @@
   enterShell = ''
     echo "Ophelia's Omniversal Synchronator"
     echo "  build-bridge   compile veilid-bridge"
-    echo "  test-unit      framing and capability tests"
+    echo "  test-unit      framing, capability, and identity tests"
     echo "  test-e2e       live Veilid two-peer suite"
     echo "  synchronator   share or join a folder"
   '';
