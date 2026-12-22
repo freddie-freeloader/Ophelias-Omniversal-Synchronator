@@ -21,6 +21,17 @@ mode="read-write"
 refs=""
 listen_port=""
 ui_port=""
+config=""
+
+if [ "$cmd" = "--config" ]; then
+  config=${1:-}
+  if [ -z "$config" ]; then
+    echo "usage: synchronator --config FILE" >&2
+    exit 1
+  fi
+  shift || true
+  cmd="run"
+fi
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -30,6 +41,7 @@ while [ $# -gt 0 ]; do
     --mode) mode=$2; shift 2 ;;
     --refs) refs=$2; shift 2 ;;
     --listen-port) listen_port=$2; shift 2 ;;
+    --config) config=$2; shift 2 ;;
     --ui-port) ui_port=$2; shift 2 ;;
     --ui)
       ui_port=${ui_port:-8384}
@@ -49,12 +61,38 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-if [ -z "$folder" ] || [ -z "$state" ]; then
+export GUILE_LOAD_PATH="$ROOT/scheme${GUILE_LOAD_PATH:+:$GUILE_LOAD_PATH}"
+export SYNCHRONATOR_ROOT="$ROOT"
+
+if [ "$cmd" = "run" ]; then
+  if [ -z "$config" ]; then
+    echo "usage: synchronator run --config FILE [--ui-port PORT] [--refs FILE]" >&2
+    exit 1
+  fi
+  dump=$("$GUILE" -L "$ROOT/scheme" "$ROOT/scheme/synchronator/cli.scm" \
+    dump-config --config "$config")
+  state=$(printf '%s\n' "$dump" | sed -n 's/^state=//p')
+  config_ui=$(printf '%s\n' "$dump" | sed -n 's/^ui_port=//p')
+  if [ -z "$ui_port" ] && [ -n "$config_ui" ]; then
+    ui_port=$config_ui
+  fi
+fi
+
+if [ -z "$state" ]; then
+  echo "usage: synchronator share|join --folder DIR --state DIR [--sturdyref URI] [--mode read-only|read-write] [--ui-port PORT]" >&2
+  echo "       synchronator run --config FILE [--ui-port PORT] [--refs FILE]" >&2
+  exit 1
+fi
+
+if [ "$cmd" != "run" ] && [ -z "$folder" ]; then
   echo "usage: synchronator share|join --folder DIR --state DIR [--sturdyref URI] [--mode read-only|read-write] [--ui-port PORT]" >&2
   exit 1
 fi
 
-mkdir -p "$state" "$folder"
+mkdir -p "$state"
+if [ -n "$folder" ]; then
+  mkdir -p "$folder"
+fi
 socket="$state/veilid-bridge.sock"
 # Keep the Veilid namespace stable across restarts so --state can reopen
 # the same node store. Uniqueness comes from the state directory path.
@@ -98,9 +136,6 @@ while [ ! -S "$socket" ]; do
   sleep 0.1
 done
 
-export GUILE_LOAD_PATH="$ROOT/scheme${GUILE_LOAD_PATH:+:$GUILE_LOAD_PATH}"
-export SYNCHRONATOR_ROOT="$ROOT"
-
 case "$cmd" in
   share)
     "$GUILE" -L "$ROOT/scheme" "$ROOT/scheme/synchronator/cli.scm" \
@@ -121,8 +156,15 @@ case "$cmd" in
     guile_pid=$!
     wait "$guile_pid"
     ;;
+  run)
+    "$GUILE" -L "$ROOT/scheme" "$ROOT/scheme/synchronator/cli.scm" \
+      run --config "$config" --socket "$socket" \
+      ${refs:+--refs "$refs"} ${ui_port:+--ui-port "$ui_port"} &
+    guile_pid=$!
+    wait "$guile_pid"
+    ;;
   *)
-    echo "usage: synchronator share|join ..." >&2
+    echo "usage: synchronator share|join|run ..." >&2
     exit 1
     ;;
 esac

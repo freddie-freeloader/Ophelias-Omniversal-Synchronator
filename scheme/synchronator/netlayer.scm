@@ -426,6 +426,10 @@
     (hash-clear! sessions)
     (with-mutex route-mutex
       (hash-clear! routes))]
+   [(reset-sessions-for remote-designator)
+    ;; Drop only the sessions for one remote peer so other folders stay live.
+    (halt-sessions-for remote-designator)
+    (forget-route remote-designator)]
    [(halt)
     (set! sender-alive #f)
     (signal-condition-variable send-cv)

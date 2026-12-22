@@ -11,7 +11,7 @@ import Html.Attributes exposing (class, classList, attribute)
 import Html.Events exposing (onClick)
 import Http
 import Process
-import Status exposing (Activity, File, Status)
+import Status exposing (Activity, File, Folder, Status)
 import Task
 import Time
 
@@ -212,20 +212,25 @@ viewSection model status =
                 [ statusPills status
                 , peerCard status
                 , veilidCard model status
-                , sturdyrefCards model status
+                , folderGarden model status
                 ]
 
         Files ->
-            filesCard model status
+            filesSection model status
 
         Activity ->
             activityCard model status
 
 
+multiFolder : Status -> Bool
+multiFolder status =
+    List.length status.folders > 1
+
+
 statusPills : Status -> Html Msg
 statusPills status =
     div [ class "chips" ]
-        [ pill (modeLabel status.mode) "sage"
+        [ pill (modeLabel status) "sage"
         , pill ("Veilid " ++ veilidLabel status) (attachedTone status)
         , pill ("DHT " ++ status.veilid.dhtStatus) "lavender"
         , pill
@@ -241,6 +246,11 @@ statusPills status =
              else
                 "honey"
             )
+        , if multiFolder status then
+            pill (String.fromInt (List.length status.folders) ++ " folders") "lavender"
+
+          else
+            text ""
         ]
 
 
@@ -249,9 +259,21 @@ pill label tone =
     span [ class ("pill pill-" ++ tone) ] [ text label ]
 
 
-modeLabel : String -> String
-modeLabel mode =
-    if mode == "share" then
+modeLabel : Status -> String
+modeLabel status =
+    if multiFolder status || status.mode == "multi" then
+        "Multi-folder peer"
+
+    else if status.mode == "share" then
+        "Sharing"
+
+    else
+        "Joining"
+
+
+folderModeLabel : Folder -> String
+folderModeLabel folder =
+    if folder.mode == "share" then
         "Sharing"
 
     else
@@ -284,10 +306,21 @@ peerCard : Status -> Html Msg
 peerCard status =
     div [ class "card" ]
         [ h2 [] [ text "This peer" ]
-        , p [ class "meta" ] [ text ("Mode: " ++ modeLabel status.mode) ]
-        , p [ class "meta" ] [ text ("Access: " ++ emptyDash status.access) ]
-        , p [ class "eyebrow" ] [ text "Folder" ]
-        , code [ class "mono" ] [ text status.folder ]
+        , p [ class "meta" ] [ text ("Mode: " ++ modeLabel status) ]
+        , if multiFolder status then
+            p [ class "meta" ]
+                [ text
+                    ("Folders: "
+                        ++ String.join ", " (List.map .name status.folders)
+                    )
+                ]
+
+          else
+            div []
+                [ p [ class "meta" ] [ text ("Access: " ++ emptyDash status.access) ]
+                , p [ class "eyebrow" ] [ text "Folder" ]
+                , code [ class "mono" ] [ text status.folder ]
+                ]
         ]
 
 
@@ -328,6 +361,43 @@ veilidCard model status =
         , code [ class "mono" ]
             [ text (Maybe.withDefault "No DHT record on this peer yet." status.veilid.dhtRecord) ]
         ]
+
+
+folderGarden : Model -> Status -> Html Msg
+folderGarden model status =
+    if multiFolder status then
+        div [ class "stack" ] (List.map (folderCard model) status.folders)
+
+    else
+        sturdyrefCards model status
+
+
+folderCard : Model -> Folder -> Html Msg
+folderCard model folder =
+    div [ class "card folder-card" ]
+        [ div [ class "folder-head" ]
+            [ h2 [] [ text folder.name ]
+            , span [ class "pill pill-sage" ] [ text (folderModeLabel folder) ]
+            ]
+        , p [ class "meta" ] [ text ("Access: " ++ emptyDash folder.access) ]
+        , p [ class "eyebrow" ] [ text "Path" ]
+        , code [ class "mono" ] [ text folder.path ]
+        , folderSturdyrefs model folder
+        ]
+
+
+folderSturdyrefs : Model -> Folder -> Html Msg
+folderSturdyrefs model folder =
+    if folder.mode == "share" then
+        div [ class "stack folder-refs" ]
+            [ sturdyrefCard model "Read-only" (folder.id ++ ":read-only") folder.sturdyrefs.readOnly
+            , sturdyrefCard model "Read-write" (folder.id ++ ":read-write") folder.sturdyrefs.readWrite
+            ]
+
+    else
+        div [ class "stack folder-refs" ]
+            [ sturdyrefCard model "Connected sturdyref" (folder.id ++ ":connected") folder.sturdyrefs.connected
+            ]
 
 
 sturdyrefCards : Model -> Status -> Html Msg
@@ -377,26 +447,49 @@ sturdyrefCard model label key maybeRef =
                 ]
 
 
+filesSection : Model -> Status -> Html Msg
+filesSection model status =
+    if multiFolder status then
+        div [ class "stack" ] (List.map (folderFilesCard model) status.folders)
+
+    else
+        filesCard model status
+
+
+folderFilesCard : Model -> Folder -> Html Msg
+folderFilesCard model folder =
+    div [ class "card" ]
+        [ h2 [] [ text (folder.name ++ " files") ]
+        , p [ class "meta" ] [ text (folderModeLabel folder ++ " · " ++ folder.path) ]
+        , fileTable model folder.files
+        ]
+
+
 filesCard : Model -> Status -> Html Msg
 filesCard model status =
     div [ class "card" ]
         [ h2 [] [ text "Synced files" ]
-        , if List.isEmpty status.files then
-            p [ class "empty" ] [ text "No files yet. This folder is waiting for the first notes to arrive." ]
-
-          else
-            table [ class "file-table" ]
-                [ thead []
-                    [ tr []
-                        [ th [] [ text "Path" ]
-                        , th [] [ text "Size" ]
-                        , th [] [ text "Modified" ]
-                        , th [] [ text "Hash" ]
-                        ]
-                    ]
-                , tbody [] (List.map (fileRow model) status.files)
-                ]
+        , fileTable model status.files
         ]
+
+
+fileTable : Model -> List File -> Html Msg
+fileTable model files =
+    if List.isEmpty files then
+        p [ class "empty" ] [ text "No files yet. This folder is waiting for the first notes to arrive." ]
+
+    else
+        table [ class "file-table" ]
+            [ thead []
+                [ tr []
+                    [ th [] [ text "Path" ]
+                    , th [] [ text "Size" ]
+                    , th [] [ text "Modified" ]
+                    , th [] [ text "Hash" ]
+                    ]
+                ]
+            , tbody [] (List.map (fileRow model) files)
+            ]
 
 
 fileRow : Model -> File -> Html Msg
@@ -424,17 +517,36 @@ activityCard model status =
             p [ class "empty" ] [ text "No sync events yet. The garden is still." ]
 
           else
-            div [ class "log" ] (List.map (activityRow model) status.activity)
+            div [ class "log" ] (List.map (activityRow model status) status.activity)
         ]
 
 
-activityRow : Model -> Activity -> Html Msg
-activityRow model event =
+activityRow : Model -> Status -> Activity -> Html Msg
+activityRow model status event =
     p []
         [ span [ class "kind" ] [ text event.kind ]
+        , case event.folder of
+            Just folderId ->
+                if multiFolder status then
+                    span [ class "folder-tag" ] [ text (folderName status folderId) ]
+
+                else
+                    text ""
+
+            Nothing ->
+                text ""
         , text (" " ++ event.message)
         , span [ class "when" ] [ text (" · " ++ formatTime model.zone event.time) ]
         ]
+
+
+folderName : Status -> String -> String
+folderName status folderId =
+    status.folders
+        |> List.filter (\folder -> folder.id == folderId)
+        |> List.head
+        |> Maybe.map .name
+        |> Maybe.withDefault folderId
 
 
 emptyDash : String -> String

@@ -192,3 +192,27 @@ h2 {
 .theme-btn {
   margin-left: auto;
 }
+
+.folder-card .folder-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.35rem;
+}
+
+.folder-card .folder-head h2 {
+  margin: 0;
+}
+
+.folder-refs {
+  margin-top: 0.85rem;
+}
+
+.folder-tag {
+  display: inline-block;
+  margin: 0 0.35rem;
+  color: var(--color-ink);
+  font-size: 0.78rem;
+  font-weight: 650;
+}

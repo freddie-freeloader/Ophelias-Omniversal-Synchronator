@@ -784,11 +784,11 @@ function _Debug_crash_UNUSED(identifier, fact1, fact2, fact3, fact4)
 
 function _Debug_regionToString(region)
 {
-	if (region.P.C === region._.C)
+	if (region.U.E === region.ae.E)
 	{
-		return 'on line ' + region.P.C;
+		return 'on line ' + region.U.E;
 	}
-	return 'on lines ' + region.P.C + ' through ' + region._.C;
+	return 'on lines ' + region.U.E + ' through ' + region.ae.E;
 }
 
 
@@ -1861,9 +1861,9 @@ var _Platform_worker = F4(function(impl, flagDecoder, debugMetadata, args)
 	return _Platform_initialize(
 		flagDecoder,
 		args,
-		impl.aY,
-		impl.bs,
-		impl.bn,
+		impl.a2,
+		impl.bu,
+		impl.bp,
 		function() { return function() {} }
 	);
 });
@@ -2727,9 +2727,9 @@ var _VirtualDom_mapEventTuple = F2(function(func, tuple)
 var _VirtualDom_mapEventRecord = F2(function(func, record)
 {
 	return {
-		a2: func(record.a2),
-		Q: record.Q,
-		M: record.M
+		a8: func(record.a8),
+		V: record.V,
+		R: record.R
 	}
 });
 
@@ -2997,11 +2997,11 @@ function _VirtualDom_makeCallback(eventNode, initialHandler)
 		// 3 = Custom
 
 		var value = result.a;
-		var message = !tag ? value : tag < 3 ? value.a : value.a2;
-		var stopPropagation = tag == 1 ? value.b : tag == 3 && value.Q;
+		var message = !tag ? value : tag < 3 ? value.a : value.a8;
+		var stopPropagation = tag == 1 ? value.b : tag == 3 && value.V;
 		var currentEventNode = (
 			stopPropagation && event.stopPropagation(),
-			(tag == 2 ? value.b : tag == 3 && value.M) && event.preventDefault(),
+			(tag == 2 ? value.b : tag == 3 && value.R) && event.preventDefault(),
 			eventNode
 		);
 		var tagger;
@@ -3951,11 +3951,11 @@ var _Browser_element = _Debugger_element || F4(function(impl, flagDecoder, debug
 	return _Platform_initialize(
 		flagDecoder,
 		args,
-		impl.aY,
-		impl.bs,
-		impl.bn,
+		impl.a2,
+		impl.bu,
+		impl.bp,
 		function(sendToApp, initialModel) {
-			var view = impl.bu;
+			var view = impl.bw;
 			/**/
 			var domNode = args['node'];
 			//*/
@@ -3987,12 +3987,12 @@ var _Browser_document = _Debugger_document || F4(function(impl, flagDecoder, deb
 	return _Platform_initialize(
 		flagDecoder,
 		args,
-		impl.aY,
-		impl.bs,
-		impl.bn,
+		impl.a2,
+		impl.bu,
+		impl.bp,
 		function(sendToApp, initialModel) {
-			var divertHrefToApp = impl.O && impl.O(sendToApp)
-			var view = impl.bu;
+			var divertHrefToApp = impl.T && impl.T(sendToApp)
+			var view = impl.bw;
 			var title = _VirtualDom_doc.title;
 			var bodyNode = _VirtualDom_doc.body;
 			var currNode = _VirtualDom_virtualize(bodyNode);
@@ -4000,12 +4000,12 @@ var _Browser_document = _Debugger_document || F4(function(impl, flagDecoder, deb
 			{
 				_VirtualDom_divertHrefToApp = divertHrefToApp;
 				var doc = view(model);
-				var nextNode = _VirtualDom_node('body')(_List_Nil)(doc.aK);
+				var nextNode = _VirtualDom_node('body')(_List_Nil)(doc.aS);
 				var patches = _VirtualDom_diff(currNode, nextNode);
 				bodyNode = _VirtualDom_applyPatches(bodyNode, currNode, patches, sendToApp);
 				currNode = nextNode;
 				_VirtualDom_divertHrefToApp = 0;
-				(title !== doc.bq) && (_VirtualDom_doc.title = title = doc.bq);
+				(title !== doc.bs) && (_VirtualDom_doc.title = title = doc.bs);
 			});
 		}
 	);
@@ -4061,12 +4061,12 @@ function _Browser_makeAnimator(model, draw)
 
 function _Browser_application(impl)
 {
-	var onUrlChange = impl.a8;
-	var onUrlRequest = impl.a9;
+	var onUrlChange = impl.bd;
+	var onUrlRequest = impl.be;
 	var key = function() { key.a(onUrlChange(_Browser_getUrl())); };
 
 	return _Browser_document({
-		O: function(sendToApp)
+		T: function(sendToApp)
 		{
 			key.a = sendToApp;
 			_Browser_window.addEventListener('popstate', key);
@@ -4082,9 +4082,9 @@ function _Browser_application(impl)
 					var next = $elm$url$Url$fromString(href).a;
 					sendToApp(onUrlRequest(
 						(next
-							&& curr.ap === next.ap
-							&& curr.af === next.af
-							&& curr.am.a === next.am.a
+							&& curr.av === next.av
+							&& curr.al === next.al
+							&& curr.as.a === next.as.a
 						)
 							? $elm$browser$Browser$Internal(next)
 							: $elm$browser$Browser$External(href)
@@ -4092,13 +4092,13 @@ function _Browser_application(impl)
 				}
 			});
 		},
-		aY: function(flags)
+		a2: function(flags)
 		{
-			return A3(impl.aY, flags, _Browser_getUrl(), key);
+			return A3(impl.a2, flags, _Browser_getUrl(), key);
 		},
+		bw: impl.bw,
 		bu: impl.bu,
-		bs: impl.bs,
-		bn: impl.bn
+		bp: impl.bp
 	});
 }
 
@@ -4164,17 +4164,17 @@ var _Browser_decodeEvent = F2(function(decoder, event)
 function _Browser_visibilityInfo()
 {
 	return (typeof _VirtualDom_doc.hidden !== 'undefined')
-		? { aW: 'hidden', aL: 'visibilitychange' }
+		? { a0: 'hidden', aT: 'visibilitychange' }
 		:
 	(typeof _VirtualDom_doc.mozHidden !== 'undefined')
-		? { aW: 'mozHidden', aL: 'mozvisibilitychange' }
+		? { a0: 'mozHidden', aT: 'mozvisibilitychange' }
 		:
 	(typeof _VirtualDom_doc.msHidden !== 'undefined')
-		? { aW: 'msHidden', aL: 'msvisibilitychange' }
+		? { a0: 'msHidden', aT: 'msvisibilitychange' }
 		:
 	(typeof _VirtualDom_doc.webkitHidden !== 'undefined')
-		? { aW: 'webkitHidden', aL: 'webkitvisibilitychange' }
-		: { aW: 'hidden', aL: 'visibilitychange' };
+		? { a0: 'webkitHidden', aT: 'webkitvisibilitychange' }
+		: { a0: 'hidden', aT: 'visibilitychange' };
 }
 
 
@@ -4255,12 +4255,12 @@ var _Browser_call = F2(function(functionName, id)
 function _Browser_getViewport()
 {
 	return {
-		aw: _Browser_getScene(),
-		aB: {
-			aD: _Browser_window.pageXOffset,
-			aE: _Browser_window.pageYOffset,
-			aC: _Browser_doc.documentElement.clientWidth,
-			ae: _Browser_doc.documentElement.clientHeight
+		aE: _Browser_getScene(),
+		aJ: {
+			aL: _Browser_window.pageXOffset,
+			aM: _Browser_window.pageYOffset,
+			aK: _Browser_doc.documentElement.clientWidth,
+			ak: _Browser_doc.documentElement.clientHeight
 		}
 	};
 }
@@ -4270,8 +4270,8 @@ function _Browser_getScene()
 	var body = _Browser_doc.body;
 	var elem = _Browser_doc.documentElement;
 	return {
-		aC: Math.max(body.scrollWidth, body.offsetWidth, elem.scrollWidth, elem.offsetWidth, elem.clientWidth),
-		ae: Math.max(body.scrollHeight, body.offsetHeight, elem.scrollHeight, elem.offsetHeight, elem.clientHeight)
+		aK: Math.max(body.scrollWidth, body.offsetWidth, elem.scrollWidth, elem.offsetWidth, elem.clientWidth),
+		ak: Math.max(body.scrollHeight, body.offsetHeight, elem.scrollHeight, elem.offsetHeight, elem.clientHeight)
 	};
 }
 
@@ -4294,15 +4294,15 @@ function _Browser_getViewportOf(id)
 	return _Browser_withNode(id, function(node)
 	{
 		return {
-			aw: {
-				aC: node.scrollWidth,
-				ae: node.scrollHeight
+			aE: {
+				aK: node.scrollWidth,
+				ak: node.scrollHeight
 			},
-			aB: {
-				aD: node.scrollLeft,
-				aE: node.scrollTop,
-				aC: node.clientWidth,
-				ae: node.clientHeight
+			aJ: {
+				aL: node.scrollLeft,
+				aM: node.scrollTop,
+				aK: node.clientWidth,
+				ak: node.clientHeight
 			}
 		};
 	});
@@ -4332,18 +4332,18 @@ function _Browser_getElement(id)
 		var x = _Browser_window.pageXOffset;
 		var y = _Browser_window.pageYOffset;
 		return {
-			aw: _Browser_getScene(),
-			aB: {
-				aD: x,
-				aE: y,
-				aC: _Browser_doc.documentElement.clientWidth,
-				ae: _Browser_doc.documentElement.clientHeight
+			aE: _Browser_getScene(),
+			aJ: {
+				aL: x,
+				aM: y,
+				aK: _Browser_doc.documentElement.clientWidth,
+				ak: _Browser_doc.documentElement.clientHeight
 			},
-			aS: {
-				aD: x + rect.left,
-				aE: y + rect.top,
-				aC: rect.width,
-				ae: rect.height
+			aZ: {
+				aL: x + rect.left,
+				aM: y + rect.top,
+				aK: rect.width,
+				ak: rect.height
 			}
 		};
 	});
@@ -4388,25 +4388,25 @@ var _Http_toTask = F3(function(router, toTask, request)
 	return _Scheduler_binding(function(callback)
 	{
 		function done(response) {
-			callback(toTask(request.aT.a(response)));
+			callback(toTask(request.a_.a(response)));
 		}
 
 		var xhr = new XMLHttpRequest();
 		xhr.addEventListener('error', function() { done($elm$http$Http$NetworkError_); });
 		xhr.addEventListener('timeout', function() { done($elm$http$Http$Timeout_); });
-		xhr.addEventListener('load', function() { done(_Http_toResponse(request.aT.b, xhr)); });
-		$elm$core$Maybe$isJust(request.aA) && _Http_track(router, xhr, request.aA.a);
+		xhr.addEventListener('load', function() { done(_Http_toResponse(request.a_.b, xhr)); });
+		$elm$core$Maybe$isJust(request.aI) && _Http_track(router, xhr, request.aI.a);
 
 		try {
-			xhr.open(request.a3, request.bt, true);
+			xhr.open(request.a9, request.bv, true);
 		} catch (e) {
-			return done($elm$http$Http$BadUrl_(request.bt));
+			return done($elm$http$Http$BadUrl_(request.bv));
 		}
 
 		_Http_configureRequest(xhr, request);
 
-		request.aK.a && xhr.setRequestHeader('Content-Type', request.aK.a);
-		xhr.send(request.aK.b);
+		request.aS.a && xhr.setRequestHeader('Content-Type', request.aS.a);
+		xhr.send(request.aS.b);
 
 		return function() { xhr.c = true; xhr.abort(); };
 	});
@@ -4417,13 +4417,13 @@ var _Http_toTask = F3(function(router, toTask, request)
 
 function _Http_configureRequest(xhr, request)
 {
-	for (var headers = request.ad; headers.b; headers = headers.b) // WHILE_CONS
+	for (var headers = request.aj; headers.b; headers = headers.b) // WHILE_CONS
 	{
 		xhr.setRequestHeader(headers.a.a, headers.a.b);
 	}
-	xhr.timeout = request.bp.a || 0;
-	xhr.responseType = request.aT.d;
-	xhr.withCredentials = request.aH;
+	xhr.timeout = request.br.a || 0;
+	xhr.responseType = request.a_.d;
+	xhr.withCredentials = request.aP;
 }
 
 
@@ -4444,10 +4444,10 @@ function _Http_toResponse(toBody, xhr)
 function _Http_toMetadata(xhr)
 {
 	return {
-		bt: xhr.responseURL,
-		bl: xhr.status,
-		bm: xhr.statusText,
-		ad: _Http_parseHeaders(xhr.getAllResponseHeaders())
+		bv: xhr.responseURL,
+		bn: xhr.status,
+		bo: xhr.statusText,
+		aj: _Http_parseHeaders(xhr.getAllResponseHeaders())
 	};
 }
 
@@ -4542,15 +4542,15 @@ function _Http_track(router, xhr, tracker)
 	xhr.upload.addEventListener('progress', function(event) {
 		if (xhr.c) { return; }
 		_Scheduler_rawSpawn(A2($elm$core$Platform$sendToSelf, router, _Utils_Tuple2(tracker, $elm$http$Http$Sending({
-			bh: event.loaded,
-			bk: event.total
+			bj: event.loaded,
+			bm: event.total
 		}))));
 	});
 	xhr.addEventListener('progress', function(event) {
 		if (xhr.c) { return; }
 		_Scheduler_rawSpawn(A2($elm$core$Platform$sendToSelf, router, _Utils_Tuple2(tracker, $elm$http$Http$Receiving({
-			be: event.loaded,
-			bk: event.lengthComputable ? $elm$core$Maybe$Just(event.total) : $elm$core$Maybe$Nothing
+			bg: event.loaded,
+			bm: event.lengthComputable ? $elm$core$Maybe$Just(event.total) : $elm$core$Maybe$Nothing
 		}))));
 	});
 }
@@ -5103,7 +5103,7 @@ var $elm$url$Url$Http = 0;
 var $elm$url$Url$Https = 1;
 var $elm$url$Url$Url = F6(
 	function (protocol, host, port_, path, query, fragment) {
-		return {ac: fragment, af: host, ba: path, am: port_, ap: protocol, ar: query};
+		return {ai: fragment, al: host, Q: path, as: port_, av: protocol, ax: query};
 	});
 var $elm$core$String$contains = _String_contains;
 var $elm$core$String$length = _String_length;
@@ -5390,27 +5390,47 @@ var $elm$core$Platform$Cmd$batch = _Platform_batch;
 var $author$project$Main$GotStatus = function (a) {
 	return {$: 0, a: a};
 };
-var $author$project$Status$Status = F7(
-	function (mode, folder, access, veilid, sturdyrefs, files, activity) {
-		return {R: access, S: activity, ab: files, aV: folder, K: mode, I: sturdyrefs, f: veilid};
+var $author$project$Status$Status = F8(
+	function (mode, folder, access, veilid, sturdyrefs, files, folders, activity) {
+		return {N: access, W: activity, ag: files, ah: folder, x: folders, F: mode, u: sturdyrefs, f: veilid};
 	});
-var $author$project$Status$Activity = F3(
-	function (time, kind, message) {
-		return {a$: kind, a2: message, bo: time};
+var $author$project$Status$Activity = F4(
+	function (time, kind, message, folder) {
+		return {ah: folder, a5: kind, a8: message, bq: time};
 	});
 var $elm$json$Json$Decode$field = _Json_decodeField;
 var $elm$json$Json$Decode$int = _Json_decodeInt;
-var $elm$json$Json$Decode$map3 = _Json_map3;
+var $elm$json$Json$Decode$map4 = _Json_map4;
+var $elm$json$Json$Decode$null = _Json_decodeNull;
+var $elm$json$Json$Decode$oneOf = _Json_oneOf;
+var $elm$json$Json$Decode$nullable = function (decoder) {
+	return $elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				$elm$json$Json$Decode$null($elm$core$Maybe$Nothing),
+				A2($elm$json$Json$Decode$map, $elm$core$Maybe$Just, decoder)
+			]));
+};
 var $elm$json$Json$Decode$string = _Json_decodeString;
-var $author$project$Status$activityDecoder = A4(
-	$elm$json$Json$Decode$map3,
+var $author$project$Status$activityDecoder = A5(
+	$elm$json$Json$Decode$map4,
 	$author$project$Status$Activity,
 	A2($elm$json$Json$Decode$field, 'time', $elm$json$Json$Decode$int),
 	A2($elm$json$Json$Decode$field, 'kind', $elm$json$Json$Decode$string),
-	A2($elm$json$Json$Decode$field, 'message', $elm$json$Json$Decode$string));
+	A2($elm$json$Json$Decode$field, 'message', $elm$json$Json$Decode$string),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2(
+				$elm$json$Json$Decode$field,
+				'folder',
+				$elm$json$Json$Decode$nullable($elm$json$Json$Decode$string)),
+				$elm$json$Json$Decode$succeed($elm$core$Maybe$Nothing)
+			])));
+var $elm$json$Json$Decode$andThen = _Json_andThen;
 var $author$project$Status$File = F5(
 	function (path, size, mtime, sha256, conflict) {
-		return {W: conflict, a4: mtime, ba: path, bi: sha256, bk: size};
+		return {_: conflict, ba: mtime, Q: path, bk: sha256, bm: size};
 	});
 var $elm$json$Json$Decode$bool = _Json_decodeBool;
 var $elm$json$Json$Decode$map5 = _Json_map5;
@@ -5422,18 +5442,12 @@ var $author$project$Status$fileDecoder = A6(
 	A2($elm$json$Json$Decode$field, 'mtime', $elm$json$Json$Decode$int),
 	A2($elm$json$Json$Decode$field, 'sha256', $elm$json$Json$Decode$string),
 	A2($elm$json$Json$Decode$field, 'conflict', $elm$json$Json$Decode$bool));
+var $author$project$Status$Folder = F8(
+	function (id, name, mode, path, access, sturdyrefs, files, activity) {
+		return {N: access, W: activity, ag: files, K: id, F: mode, L: name, Q: path, u: sturdyrefs};
+	});
 var $elm$json$Json$Decode$list = _Json_decodeList;
-var $elm$json$Json$Decode$map7 = _Json_map7;
-var $elm$json$Json$Decode$null = _Json_decodeNull;
-var $elm$json$Json$Decode$oneOf = _Json_oneOf;
-var $elm$json$Json$Decode$nullable = function (decoder) {
-	return $elm$json$Json$Decode$oneOf(
-		_List_fromArray(
-			[
-				$elm$json$Json$Decode$null($elm$core$Maybe$Nothing),
-				A2($elm$json$Json$Decode$map, $elm$core$Maybe$Just, decoder)
-			]));
-};
+var $elm$json$Json$Decode$map8 = _Json_map8;
 var $elm$core$Maybe$withDefault = F2(
 	function (_default, maybe) {
 		if (!maybe.$) {
@@ -5449,9 +5463,8 @@ var $author$project$Status$stringOrEmpty = A2(
 	$elm$json$Json$Decode$nullable($elm$json$Json$Decode$string));
 var $author$project$Status$Sturdyrefs = F4(
 	function (readOnly, readWrite, connected, accessMode) {
-		return {aG: accessMode, aM: connected, bc: readOnly, bd: readWrite};
+		return {aO: accessMode, aa: connected, ay: readOnly, az: readWrite};
 	});
-var $elm$json$Json$Decode$map4 = _Json_map4;
 var $author$project$Status$sturdyrefsDecoder = A5(
 	$elm$json$Json$Decode$map4,
 	$author$project$Status$Sturdyrefs,
@@ -5471,11 +5484,37 @@ var $author$project$Status$sturdyrefsDecoder = A5(
 		$elm$json$Json$Decode$field,
 		'access_mode',
 		$elm$json$Json$Decode$nullable($elm$json$Json$Decode$string)));
+var $author$project$Status$folderDecoder = A9(
+	$elm$json$Json$Decode$map8,
+	$author$project$Status$Folder,
+	A2($elm$json$Json$Decode$field, 'id', $author$project$Status$stringOrEmpty),
+	A2($elm$json$Json$Decode$field, 'name', $author$project$Status$stringOrEmpty),
+	A2($elm$json$Json$Decode$field, 'mode', $author$project$Status$stringOrEmpty),
+	A2($elm$json$Json$Decode$field, 'path', $author$project$Status$stringOrEmpty),
+	A2($elm$json$Json$Decode$field, 'access', $author$project$Status$stringOrEmpty),
+	A2($elm$json$Json$Decode$field, 'sturdyrefs', $author$project$Status$sturdyrefsDecoder),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2(
+				$elm$json$Json$Decode$field,
+				'files',
+				$elm$json$Json$Decode$list($author$project$Status$fileDecoder)),
+				$elm$json$Json$Decode$succeed(_List_Nil)
+			])),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2(
+				$elm$json$Json$Decode$field,
+				'activity',
+				$elm$json$Json$Decode$list($author$project$Status$activityDecoder)),
+				$elm$json$Json$Decode$succeed(_List_Nil)
+			])));
 var $author$project$Status$Veilid = F9(
 	function (attached, state, publicInternetReady, routeReady, routeBytes, dhtRecord, dhtPublished, dhtPublishedAt, dhtStatus) {
-		return {U: attached, aO: dhtPublished, aP: dhtPublishedAt, aQ: dhtRecord, Z: dhtStatus, bb: publicInternetReady, bg: routeBytes, N: routeReady, ax: state};
+		return {Y: attached, aV: dhtPublished, aW: dhtPublishedAt, aX: dhtRecord, ad: dhtStatus, bf: publicInternetReady, bi: routeBytes, S: routeReady, aF: state};
 	});
-var $elm$json$Json$Decode$map8 = _Json_map8;
 var $elm$json$Json$Decode$maybe = function (decoder) {
 	return $elm$json$Json$Decode$oneOf(
 		_List_fromArray(
@@ -5488,7 +5527,7 @@ var $author$project$Status$veilidDecoder = A9(
 	$elm$json$Json$Decode$map8,
 	F8(
 		function (attached, state, publicInternetReady, routeReady, routeBytes, dhtRecord, dhtPublished, rest) {
-			return A9($author$project$Status$Veilid, attached, state, publicInternetReady, routeReady, routeBytes, dhtRecord, dhtPublished, rest.aq, rest.Z);
+			return A9($author$project$Status$Veilid, attached, state, publicInternetReady, routeReady, routeBytes, dhtRecord, dhtPublished, rest.aw, rest.ad);
 		}),
 	A2($elm$json$Json$Decode$field, 'attached', $elm$json$Json$Decode$bool),
 	A2($elm$json$Json$Decode$field, 'state', $author$project$Status$stringOrEmpty),
@@ -5504,7 +5543,7 @@ var $author$project$Status$veilidDecoder = A9(
 		$elm$json$Json$Decode$map2,
 		F2(
 			function (publishedAt, dhtStatus) {
-				return {Z: dhtStatus, aq: publishedAt};
+				return {ad: dhtStatus, aw: publishedAt};
 			}),
 		A2(
 			$elm$json$Json$Decode$field,
@@ -5515,22 +5554,71 @@ var $author$project$Status$veilidDecoder = A9(
 			$elm$core$Maybe$withDefault('idle'),
 			$elm$json$Json$Decode$maybe(
 				A2($elm$json$Json$Decode$field, 'dht_status', $elm$json$Json$Decode$string)))));
-var $author$project$Status$decoder = A8(
-	$elm$json$Json$Decode$map7,
-	$author$project$Status$Status,
-	A2($elm$json$Json$Decode$field, 'mode', $author$project$Status$stringOrEmpty),
-	A2($elm$json$Json$Decode$field, 'folder', $author$project$Status$stringOrEmpty),
-	A2($elm$json$Json$Decode$field, 'access', $author$project$Status$stringOrEmpty),
-	A2($elm$json$Json$Decode$field, 'veilid', $author$project$Status$veilidDecoder),
-	A2($elm$json$Json$Decode$field, 'sturdyrefs', $author$project$Status$sturdyrefsDecoder),
-	A2(
-		$elm$json$Json$Decode$field,
-		'files',
-		$elm$json$Json$Decode$list($author$project$Status$fileDecoder)),
-	A2(
-		$elm$json$Json$Decode$field,
-		'activity',
-		$elm$json$Json$Decode$list($author$project$Status$activityDecoder)));
+var $author$project$Status$fallbackName = function (path) {
+	var _v0 = $elm$core$List$reverse(
+		A2($elm$core$String$split, '/', path));
+	if (_v0.b) {
+		var first = _v0.a;
+		return $elm$core$String$isEmpty(first) ? 'Folder' : first;
+	} else {
+		return 'Folder';
+	}
+};
+var $elm$core$List$isEmpty = function (xs) {
+	if (!xs.b) {
+		return true;
+	} else {
+		return false;
+	}
+};
+var $author$project$Status$withFallbackFolder = function (status) {
+	return $elm$core$List$isEmpty(status.x) ? $elm$json$Json$Decode$succeed(
+		_Utils_update(
+			status,
+			{
+				x: _List_fromArray(
+					[
+						{
+						N: status.N,
+						W: status.W,
+						ag: status.ag,
+						K: 'default',
+						F: status.F,
+						L: $author$project$Status$fallbackName(status.ah),
+						Q: status.ah,
+						u: status.u
+					}
+					])
+			})) : $elm$json$Json$Decode$succeed(status);
+};
+var $author$project$Status$decoder = A2(
+	$elm$json$Json$Decode$andThen,
+	$author$project$Status$withFallbackFolder,
+	A9(
+		$elm$json$Json$Decode$map8,
+		$author$project$Status$Status,
+		A2($elm$json$Json$Decode$field, 'mode', $author$project$Status$stringOrEmpty),
+		A2($elm$json$Json$Decode$field, 'folder', $author$project$Status$stringOrEmpty),
+		A2($elm$json$Json$Decode$field, 'access', $author$project$Status$stringOrEmpty),
+		A2($elm$json$Json$Decode$field, 'veilid', $author$project$Status$veilidDecoder),
+		A2($elm$json$Json$Decode$field, 'sturdyrefs', $author$project$Status$sturdyrefsDecoder),
+		A2(
+			$elm$json$Json$Decode$field,
+			'files',
+			$elm$json$Json$Decode$list($author$project$Status$fileDecoder)),
+		$elm$json$Json$Decode$oneOf(
+			_List_fromArray(
+				[
+					A2(
+					$elm$json$Json$Decode$field,
+					'folders',
+					$elm$json$Json$Decode$list($author$project$Status$folderDecoder)),
+					$elm$json$Json$Decode$succeed(_List_Nil)
+				])),
+		A2(
+			$elm$json$Json$Decode$field,
+			'activity',
+			$elm$json$Json$Decode$list($author$project$Status$activityDecoder))));
 var $elm$json$Json$Decode$decodeString = _Json_runOnString;
 var $elm$http$Http$BadStatus_ = F2(
 	function (a, b) {
@@ -6123,7 +6211,7 @@ var $elm$http$Http$resolve = F2(
 			case 3:
 				var metadata = response.a;
 				return $elm$core$Result$Err(
-					$elm$http$Http$BadStatus(metadata.bl));
+					$elm$http$Http$BadStatus(metadata.bn));
 			default:
 				var body = response.b;
 				return A2(
@@ -6151,7 +6239,7 @@ var $elm$http$Http$Request = function (a) {
 };
 var $elm$http$Http$State = F2(
 	function (reqs, subs) {
-		return {at: reqs, ay: subs};
+		return {aB: reqs, aG: subs};
 	});
 var $elm$http$Http$init = $elm$core$Task$succeed(
 	A2($elm$http$Http$State, $elm$core$Dict$empty, _List_Nil));
@@ -6195,7 +6283,7 @@ var $elm$http$Http$updateReqs = F3(
 					return A2(
 						$elm$core$Task$andThen,
 						function (pid) {
-							var _v4 = req.aA;
+							var _v4 = req.aI;
 							if (_v4.$ === 1) {
 								return A3($elm$http$Http$updateReqs, router, otherCmds, reqs);
 							} else {
@@ -6225,7 +6313,7 @@ var $elm$http$Http$onEffects = F4(
 				return $elm$core$Task$succeed(
 					A2($elm$http$Http$State, reqs, subs));
 			},
-			A3($elm$http$Http$updateReqs, router, cmds, state.at));
+			A3($elm$http$Http$updateReqs, router, cmds, state.aB));
 	});
 var $elm$core$List$maybeCons = F3(
 	function (f, mx, xs) {
@@ -6268,7 +6356,7 @@ var $elm$http$Http$onSelfMsg = F3(
 				A2(
 					$elm$core$List$filterMap,
 					A3($elm$http$Http$maybeSend, router, tracker, progress),
-					state.ay)));
+					state.aG)));
 	});
 var $elm$http$Http$Cancel = function (a) {
 	return {$: 0, a: a};
@@ -6282,14 +6370,14 @@ var $elm$http$Http$cmdMap = F2(
 			var r = cmd.a;
 			return $elm$http$Http$Request(
 				{
-					aH: r.aH,
-					aK: r.aK,
-					aT: A2(_Http_mapExpect, func, r.aT),
-					ad: r.ad,
-					a3: r.a3,
-					bp: r.bp,
-					aA: r.aA,
-					bt: r.bt
+					aP: r.aP,
+					aS: r.aS,
+					a_: A2(_Http_mapExpect, func, r.a_),
+					aj: r.aj,
+					a9: r.a9,
+					br: r.br,
+					aI: r.aI,
+					bv: r.bv
 				});
 		}
 	});
@@ -6312,16 +6400,16 @@ var $elm$http$Http$subscription = _Platform_leaf('Http');
 var $elm$http$Http$request = function (r) {
 	return $elm$http$Http$command(
 		$elm$http$Http$Request(
-			{aH: false, aK: r.aK, aT: r.aT, ad: r.ad, a3: r.a3, bp: r.bp, aA: r.aA, bt: r.bt}));
+			{aP: false, aS: r.aS, a_: r.a_, aj: r.aj, a9: r.a9, br: r.br, aI: r.aI, bv: r.bv}));
 };
 var $elm$http$Http$get = function (r) {
 	return $elm$http$Http$request(
-		{aK: $elm$http$Http$emptyBody, aT: r.aT, ad: _List_Nil, a3: 'GET', bp: $elm$core$Maybe$Nothing, aA: $elm$core$Maybe$Nothing, bt: r.bt});
+		{aS: $elm$http$Http$emptyBody, a_: r.a_, aj: _List_Nil, a9: 'GET', br: $elm$core$Maybe$Nothing, aI: $elm$core$Maybe$Nothing, bv: r.bv});
 };
 var $author$project$Main$fetchStatus = $elm$http$Http$get(
 	{
-		aT: A2($elm$http$Http$expectJson, $author$project$Main$GotStatus, $author$project$Status$decoder),
-		bt: '/api/status'
+		a_: A2($elm$http$Http$expectJson, $author$project$Main$GotStatus, $author$project$Status$decoder),
+		bv: '/api/status'
 	});
 var $elm$time$Time$Name = function (a) {
 	return {$: 0, a: a};
@@ -6340,7 +6428,7 @@ var $author$project$Main$setTheme = _Platform_outgoingPort('setTheme', $elm$json
 var $elm$time$Time$utc = A2($elm$time$Time$Zone, 0, _List_Nil);
 var $author$project$Main$init = function (_v0) {
 	return _Utils_Tuple2(
-		{A: $elm$core$Maybe$Nothing, aN: false, B: $elm$core$Maybe$Nothing, t: 0, H: $elm$core$Maybe$Nothing, y: $elm$time$Time$utc},
+		{C: $elm$core$Maybe$Nothing, aU: false, D: $elm$core$Maybe$Nothing, t: 0, M: $elm$core$Maybe$Nothing, A: $elm$time$Time$utc},
 		$elm$core$Platform$Cmd$batch(
 			_List_fromArray(
 				[
@@ -6382,8 +6470,8 @@ var $author$project$Main$update = F2(
 						_Utils_update(
 							model,
 							{
-								B: $elm$core$Maybe$Nothing,
-								H: $elm$core$Maybe$Just(status)
+								D: $elm$core$Maybe$Nothing,
+								M: $elm$core$Maybe$Just(status)
 							}),
 						$author$project$Main$scheduleTick);
 				} else {
@@ -6391,7 +6479,7 @@ var $author$project$Main$update = F2(
 						_Utils_update(
 							model,
 							{
-								B: $elm$core$Maybe$Just('The local status page could not refresh just now.')
+								D: $elm$core$Maybe$Just('The local status page could not refresh just now.')
 							}),
 						$author$project$Main$scheduleTick);
 				}
@@ -6405,11 +6493,11 @@ var $author$project$Main$update = F2(
 						{t: section}),
 					$elm$core$Platform$Cmd$none);
 			case 3:
-				var dark = !model.aN;
+				var dark = !model.aU;
 				return _Utils_Tuple2(
 					_Utils_update(
 						model,
-						{aN: dark}),
+						{aU: dark}),
 					$author$project$Main$setTheme(
 						dark ? 'dark' : 'light'));
 			case 4:
@@ -6419,7 +6507,7 @@ var $author$project$Main$update = F2(
 					_Utils_update(
 						model,
 						{
-							A: $elm$core$Maybe$Just(key)
+							C: $elm$core$Maybe$Just(key)
 						}),
 					$elm$core$Platform$Cmd$batch(
 						_List_fromArray(
@@ -6431,14 +6519,14 @@ var $author$project$Main$update = F2(
 				return _Utils_Tuple2(
 					_Utils_update(
 						model,
-						{A: $elm$core$Maybe$Nothing}),
+						{C: $elm$core$Maybe$Nothing}),
 					$elm$core$Platform$Cmd$none);
 			default:
 				var zone = msg.a;
 				return _Utils_Tuple2(
 					_Utils_update(
 						model,
-						{y: zone}),
+						{A: zone}),
 					$elm$core$Platform$Cmd$none);
 		}
 	});
@@ -6511,8 +6599,8 @@ var $author$project$Flowers$SectionNav$tab = function (config) {
 			A2(
 				$elm$core$List$cons,
 				$elm$html$Html$Attributes$class(
-					$author$project$Flowers$SectionNav$tabClass(config.X)),
-				config.aJ)),
+					$author$project$Flowers$SectionNav$tabClass(config.ab)),
+				config.aR)),
 		_List_fromArray(
 			[
 				A2(
@@ -6523,10 +6611,10 @@ var $author$project$Flowers$SectionNav$tab = function (config) {
 					]),
 				_List_fromArray(
 					[
-						$elm$html$Html$text(config.a0)
+						$elm$html$Html$text(config.a6)
 					])),
 				function () {
-				var _v0 = config.bj;
+				var _v0 = config.bl;
 				if (!_v0.$) {
 					var _short = _v0.a;
 					return A2(
@@ -6550,14 +6638,14 @@ var $author$project$Main$navTab = F3(
 	function (label, section, current) {
 		return $author$project$Flowers$SectionNav$tab(
 			{
-				aJ: _List_fromArray(
+				aR: _List_fromArray(
 					[
 						$elm$html$Html$Events$onClick(
 						$author$project$Main$Show(section))
 					]),
-				X: _Utils_eq(section, current),
-				a0: label,
-				bj: $elm$core$Maybe$Nothing
+				ab: _Utils_eq(section, current),
+				a6: label,
+				bl: $elm$core$Maybe$Nothing
 			});
 	});
 var $author$project$Flowers$Button$theme = function (config) {
@@ -6567,12 +6655,12 @@ var $author$project$Flowers$Button$theme = function (config) {
 			[
 				$elm$html$Html$Attributes$type_('button'),
 				$elm$html$Html$Attributes$class('btn btn-ghost theme-btn'),
-				$elm$html$Html$Events$onClick(config.a6)
+				$elm$html$Html$Events$onClick(config.bb)
 			]),
 		_List_fromArray(
 			[
 				$elm$html$Html$text(
-				config.aN ? 'Light' : 'Dark')
+				config.aU ? 'Light' : 'Dark')
 			]));
 };
 var $author$project$Flowers$Brand$view = function (config) {
@@ -6582,11 +6670,11 @@ var $author$project$Flowers$Brand$view = function (config) {
 			[
 				$elm$html$Html$Attributes$type_('button'),
 				$elm$html$Html$Attributes$class('brand'),
-				$elm$html$Html$Events$onClick(config.a6)
+				$elm$html$Html$Events$onClick(config.bb)
 			]),
 		_List_fromArray(
 			[
-				config.a1,
+				config.a7,
 				A2(
 				$elm$html$Html$span,
 				_List_fromArray(
@@ -6603,7 +6691,7 @@ var $author$project$Flowers$Brand$view = function (config) {
 							]),
 						_List_fromArray(
 							[
-								$elm$html$Html$text(config.a_)
+								$elm$html$Html$text(config.a4)
 							])),
 						A2(
 						$elm$html$Html$span,
@@ -6613,7 +6701,7 @@ var $author$project$Flowers$Brand$view = function (config) {
 							]),
 						_List_fromArray(
 							[
-								$elm$html$Html$text(config.bq)
+								$elm$html$Html$text(config.bs)
 							]))
 					]))
 			]));
@@ -6637,8 +6725,8 @@ var $author$project$Main$topBar = function (model) {
 			[
 				$author$project$Flowers$Brand$view(
 				{
-					a_: 'Ophelia\u0027s',
-					a1: A2(
+					a4: 'Ophelia\u0027s',
+					a7: A2(
 						$elm$html$Html$span,
 						_List_fromArray(
 							[
@@ -6646,8 +6734,8 @@ var $author$project$Main$topBar = function (model) {
 								A2($elm$html$Html$Attributes$attribute, 'aria-hidden', 'true')
 							]),
 						_List_Nil),
-					a6: $author$project$Main$Show(0),
-					bq: 'Synchronator'
+					bb: $author$project$Main$Show(0),
+					bs: 'Synchronator'
 				}),
 				A2(
 				$author$project$Flowers$SectionNav$bar,
@@ -6662,9 +6750,57 @@ var $author$project$Main$topBar = function (model) {
 						A3($author$project$Main$navTab, 'Activity', 2, model.t)
 					])),
 				$author$project$Flowers$Button$theme(
-				{aN: model.aN, a6: $author$project$Main$ToggleTheme})
+				{aU: model.aU, bb: $author$project$Main$ToggleTheme})
 			]));
 };
+var $elm$core$List$filter = F2(
+	function (isGood, list) {
+		return A3(
+			$elm$core$List$foldr,
+			F2(
+				function (x, xs) {
+					return isGood(x) ? A2($elm$core$List$cons, x, xs) : xs;
+				}),
+			_List_Nil,
+			list);
+	});
+var $elm$core$List$head = function (list) {
+	if (list.b) {
+		var x = list.a;
+		var xs = list.b;
+		return $elm$core$Maybe$Just(x);
+	} else {
+		return $elm$core$Maybe$Nothing;
+	}
+};
+var $elm$core$Maybe$map = F2(
+	function (f, maybe) {
+		if (!maybe.$) {
+			var value = maybe.a;
+			return $elm$core$Maybe$Just(
+				f(value));
+		} else {
+			return $elm$core$Maybe$Nothing;
+		}
+	});
+var $author$project$Main$folderName = F2(
+	function (status, folderId) {
+		return A2(
+			$elm$core$Maybe$withDefault,
+			folderId,
+			A2(
+				$elm$core$Maybe$map,
+				function ($) {
+					return $.L;
+				},
+				$elm$core$List$head(
+					A2(
+						$elm$core$List$filter,
+						function (folder) {
+							return _Utils_eq(folder.K, folderId);
+						},
+						status.x))));
+	});
 var $elm$time$Time$Posix = $elm$core$Basics$identity;
 var $elm$time$Time$millisToPosix = $elm$core$Basics$identity;
 var $author$project$Main$monthNumber = function (month) {
@@ -6715,8 +6851,8 @@ var $elm$time$Time$toAdjustedMinutesHelp = F3(
 			} else {
 				var era = eras.a;
 				var olderEras = eras.b;
-				if (_Utils_cmp(era.P, posixMinutes) < 0) {
-					return posixMinutes + era.ai;
+				if (_Utils_cmp(era.U, posixMinutes) < 0) {
+					return posixMinutes + era.ao;
 				} else {
 					var $temp$defaultOffset = defaultOffset,
 						$temp$posixMinutes = posixMinutes,
@@ -6756,15 +6892,15 @@ var $elm$time$Time$toCivil = function (minutes) {
 	var month = mp + ((mp < 10) ? 3 : (-9));
 	var year = yearOfEra + (era * 400);
 	return {
-		Y: (dayOfYear - ((((153 * mp) + 2) / 5) | 0)) + 1,
-		ah: month,
-		aF: year + ((month <= 2) ? 1 : 0)
+		ac: (dayOfYear - ((((153 * mp) + 2) / 5) | 0)) + 1,
+		an: month,
+		aN: year + ((month <= 2) ? 1 : 0)
 	};
 };
 var $elm$time$Time$toDay = F2(
 	function (zone, time) {
 		return $elm$time$Time$toCivil(
-			A2($elm$time$Time$toAdjustedMinutes, zone, time)).Y;
+			A2($elm$time$Time$toAdjustedMinutes, zone, time)).ac;
 	});
 var $elm$core$Basics$modBy = _Basics_modBy;
 var $elm$time$Time$toHour = F2(
@@ -6799,7 +6935,7 @@ var $elm$time$Time$Sep = 8;
 var $elm$time$Time$toMonth = F2(
 	function (zone, time) {
 		var _v0 = $elm$time$Time$toCivil(
-			A2($elm$time$Time$toAdjustedMinutes, zone, time)).ah;
+			A2($elm$time$Time$toAdjustedMinutes, zone, time)).an;
 		switch (_v0) {
 			case 1:
 				return 0;
@@ -6830,7 +6966,7 @@ var $elm$time$Time$toMonth = F2(
 var $elm$time$Time$toYear = F2(
 	function (zone, time) {
 		return $elm$time$Time$toCivil(
-			A2($elm$time$Time$toAdjustedMinutes, zone, time)).aF;
+			A2($elm$time$Time$toAdjustedMinutes, zone, time)).aN;
 	});
 var $author$project$Main$formatTime = F2(
 	function (zone, seconds) {
@@ -6843,8 +6979,11 @@ var $author$project$Main$formatTime = F2(
 			A2($elm$time$Time$toHour, zone, posix)) + (':' + $author$project$Main$pad(
 			A2($elm$time$Time$toMinute, zone, posix)))))))));
 	});
-var $author$project$Main$activityRow = F2(
-	function (model, event) {
+var $author$project$Main$multiFolder = function (status) {
+	return $elm$core$List$length(status.x) > 1;
+};
+var $author$project$Main$activityRow = F3(
+	function (model, status, event) {
 		return A2(
 			$elm$html$Html$p,
 			_List_Nil,
@@ -6858,9 +6997,28 @@ var $author$project$Main$activityRow = F2(
 						]),
 					_List_fromArray(
 						[
-							$elm$html$Html$text(event.a$)
+							$elm$html$Html$text(event.a5)
 						])),
-					$elm$html$Html$text(' ' + event.a2),
+					function () {
+					var _v0 = event.ah;
+					if (!_v0.$) {
+						var folderId = _v0.a;
+						return $author$project$Main$multiFolder(status) ? A2(
+							$elm$html$Html$span,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('folder-tag')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text(
+									A2($author$project$Main$folderName, status, folderId))
+								])) : $elm$html$Html$text('');
+					} else {
+						return $elm$html$Html$text('');
+					}
+				}(),
+					$elm$html$Html$text(' ' + event.a8),
 					A2(
 					$elm$html$Html$span,
 					_List_fromArray(
@@ -6870,18 +7028,11 @@ var $author$project$Main$activityRow = F2(
 					_List_fromArray(
 						[
 							$elm$html$Html$text(
-							' · ' + A2($author$project$Main$formatTime, model.y, event.bo))
+							' · ' + A2($author$project$Main$formatTime, model.A, event.bq))
 						]))
 				]));
 	});
 var $elm$html$Html$h2 = _VirtualDom_node('h2');
-var $elm$core$List$isEmpty = function (xs) {
-	if (!xs.b) {
-		return true;
-	} else {
-		return false;
-	}
-};
 var $author$project$Main$activityCard = F2(
 	function (model, status) {
 		return A2(
@@ -6899,7 +7050,7 @@ var $author$project$Main$activityCard = F2(
 						[
 							$elm$html$Html$text('Recent activity')
 						])),
-					$elm$core$List$isEmpty(status.S) ? A2(
+					$elm$core$List$isEmpty(status.W) ? A2(
 					$elm$html$Html$p,
 					_List_fromArray(
 						[
@@ -6916,20 +7067,9 @@ var $author$project$Main$activityCard = F2(
 						]),
 					A2(
 						$elm$core$List$map,
-						$author$project$Main$activityRow(model),
-						status.S))
+						A2($author$project$Main$activityRow, model, status),
+						status.W))
 				]));
-	});
-var $elm$core$List$filter = F2(
-	function (isGood, list) {
-		return A3(
-			$elm$core$List$foldr,
-			F2(
-				function (x, xs) {
-					return isGood(x) ? A2($elm$core$List$cons, x, xs) : xs;
-				}),
-			_List_Nil,
-			list);
 	});
 var $elm$core$Tuple$second = function (_v0) {
 	var y = _v0.b;
@@ -6963,7 +7103,7 @@ var $author$project$Main$fileRow = F2(
 					$elm$html$Html$Attributes$classList(
 					_List_fromArray(
 						[
-							_Utils_Tuple2('conflict', file.W)
+							_Utils_Tuple2('conflict', file._)
 						]))
 				]),
 			_List_fromArray(
@@ -6973,8 +7113,8 @@ var $author$project$Main$fileRow = F2(
 					_List_Nil,
 					_List_fromArray(
 						[
-							$elm$html$Html$text(file.ba),
-							file.W ? A2(
+							$elm$html$Html$text(file.Q),
+							file._ ? A2(
 							$elm$html$Html$span,
 							_List_fromArray(
 								[
@@ -6991,7 +7131,7 @@ var $author$project$Main$fileRow = F2(
 					_List_fromArray(
 						[
 							$elm$html$Html$text(
-							$author$project$Main$formatSize(file.bk))
+							$author$project$Main$formatSize(file.bm))
 						])),
 					A2(
 					$elm$html$Html$td,
@@ -6999,7 +7139,7 @@ var $author$project$Main$fileRow = F2(
 					_List_fromArray(
 						[
 							$elm$html$Html$text(
-							A2($author$project$Main$formatTime, model.y, file.a4))
+							A2($author$project$Main$formatTime, model.A, file.ba))
 						])),
 					A2(
 					$elm$html$Html$td,
@@ -7010,7 +7150,7 @@ var $author$project$Main$fileRow = F2(
 					_List_fromArray(
 						[
 							$elm$html$Html$text(
-							$author$project$Main$shortHash(file.bi))
+							$author$project$Main$shortHash(file.bk))
 						]))
 				]));
 	});
@@ -7018,6 +7158,74 @@ var $elm$html$Html$table = _VirtualDom_node('table');
 var $elm$html$Html$tbody = _VirtualDom_node('tbody');
 var $elm$html$Html$th = _VirtualDom_node('th');
 var $elm$html$Html$thead = _VirtualDom_node('thead');
+var $author$project$Main$fileTable = F2(
+	function (model, files) {
+		return $elm$core$List$isEmpty(files) ? A2(
+			$elm$html$Html$p,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('empty')
+				]),
+			_List_fromArray(
+				[
+					$elm$html$Html$text('No files yet. This folder is waiting for the first notes to arrive.')
+				])) : A2(
+			$elm$html$Html$table,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('file-table')
+				]),
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$thead,
+					_List_Nil,
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$tr,
+							_List_Nil,
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$th,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Path')
+										])),
+									A2(
+									$elm$html$Html$th,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Size')
+										])),
+									A2(
+									$elm$html$Html$th,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Modified')
+										])),
+									A2(
+									$elm$html$Html$th,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Hash')
+										]))
+								]))
+						])),
+					A2(
+					$elm$html$Html$tbody,
+					_List_Nil,
+					A2(
+						$elm$core$List$map,
+						$author$project$Main$fileRow(model),
+						files))
+				]));
+	});
 var $author$project$Main$filesCard = F2(
 	function (model, status) {
 		return A2(
@@ -7035,182 +7243,59 @@ var $author$project$Main$filesCard = F2(
 						[
 							$elm$html$Html$text('Synced files')
 						])),
-					$elm$core$List$isEmpty(status.ab) ? A2(
+					A2($author$project$Main$fileTable, model, status.ag)
+				]));
+	});
+var $author$project$Main$folderModeLabel = function (folder) {
+	return (folder.F === 'share') ? 'Sharing' : 'Joining';
+};
+var $author$project$Main$folderFilesCard = F2(
+	function (model, folder) {
+		return A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('card')
+				]),
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$h2,
+					_List_Nil,
+					_List_fromArray(
+						[
+							$elm$html$Html$text(folder.L + ' files')
+						])),
+					A2(
 					$elm$html$Html$p,
 					_List_fromArray(
 						[
-							$elm$html$Html$Attributes$class('empty')
+							$elm$html$Html$Attributes$class('meta')
 						]),
 					_List_fromArray(
 						[
-							$elm$html$Html$text('No files yet. This folder is waiting for the first notes to arrive.')
-						])) : A2(
-					$elm$html$Html$table,
-					_List_fromArray(
-						[
-							$elm$html$Html$Attributes$class('file-table')
-						]),
-					_List_fromArray(
-						[
-							A2(
-							$elm$html$Html$thead,
-							_List_Nil,
-							_List_fromArray(
-								[
-									A2(
-									$elm$html$Html$tr,
-									_List_Nil,
-									_List_fromArray(
-										[
-											A2(
-											$elm$html$Html$th,
-											_List_Nil,
-											_List_fromArray(
-												[
-													$elm$html$Html$text('Path')
-												])),
-											A2(
-											$elm$html$Html$th,
-											_List_Nil,
-											_List_fromArray(
-												[
-													$elm$html$Html$text('Size')
-												])),
-											A2(
-											$elm$html$Html$th,
-											_List_Nil,
-											_List_fromArray(
-												[
-													$elm$html$Html$text('Modified')
-												])),
-											A2(
-											$elm$html$Html$th,
-											_List_Nil,
-											_List_fromArray(
-												[
-													$elm$html$Html$text('Hash')
-												]))
-										]))
-								])),
-							A2(
-							$elm$html$Html$tbody,
-							_List_Nil,
-							A2(
-								$elm$core$List$map,
-								$author$project$Main$fileRow(model),
-								status.ab))
-						]))
+							$elm$html$Html$text(
+							$author$project$Main$folderModeLabel(folder) + (' · ' + folder.Q))
+						])),
+					A2($author$project$Main$fileTable, model, folder.ag)
 				]));
+	});
+var $author$project$Main$filesSection = F2(
+	function (model, status) {
+		return $author$project$Main$multiFolder(status) ? A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('stack')
+				]),
+			A2(
+				$elm$core$List$map,
+				$author$project$Main$folderFilesCard(model),
+				status.x)) : A2($author$project$Main$filesCard, model, status);
 	});
 var $elm$html$Html$code = _VirtualDom_node('code');
 var $author$project$Main$emptyDash = function (value) {
 	return $elm$core$String$isEmpty(value) ? '—' : value;
-};
-var $author$project$Main$modeLabel = function (mode) {
-	return (mode === 'share') ? 'Sharing' : 'Joining';
-};
-var $author$project$Main$peerCard = function (status) {
-	return A2(
-		$elm$html$Html$div,
-		_List_fromArray(
-			[
-				$elm$html$Html$Attributes$class('card')
-			]),
-		_List_fromArray(
-			[
-				A2(
-				$elm$html$Html$h2,
-				_List_Nil,
-				_List_fromArray(
-					[
-						$elm$html$Html$text('This peer')
-					])),
-				A2(
-				$elm$html$Html$p,
-				_List_fromArray(
-					[
-						$elm$html$Html$Attributes$class('meta')
-					]),
-				_List_fromArray(
-					[
-						$elm$html$Html$text(
-						'Mode: ' + $author$project$Main$modeLabel(status.K))
-					])),
-				A2(
-				$elm$html$Html$p,
-				_List_fromArray(
-					[
-						$elm$html$Html$Attributes$class('meta')
-					]),
-				_List_fromArray(
-					[
-						$elm$html$Html$text(
-						'Access: ' + $author$project$Main$emptyDash(status.R))
-					])),
-				A2(
-				$elm$html$Html$p,
-				_List_fromArray(
-					[
-						$elm$html$Html$Attributes$class('eyebrow')
-					]),
-				_List_fromArray(
-					[
-						$elm$html$Html$text('Folder')
-					])),
-				A2(
-				$elm$html$Html$code,
-				_List_fromArray(
-					[
-						$elm$html$Html$Attributes$class('mono')
-					]),
-				_List_fromArray(
-					[
-						$elm$html$Html$text(status.aV)
-					]))
-			]));
-};
-var $author$project$Main$attachedTone = function (status) {
-	return status.f.U ? 'sage' : 'honey';
-};
-var $author$project$Main$pill = F2(
-	function (label, tone) {
-		return A2(
-			$elm$html$Html$span,
-			_List_fromArray(
-				[
-					$elm$html$Html$Attributes$class('pill pill-' + tone)
-				]),
-			_List_fromArray(
-				[
-					$elm$html$Html$text(label)
-				]));
-	});
-var $author$project$Main$veilidLabel = function (status) {
-	return status.f.U ? ($elm$core$String$isEmpty(status.f.ax) ? 'attached' : status.f.ax) : 'attaching';
-};
-var $author$project$Main$statusPills = function (status) {
-	return A2(
-		$elm$html$Html$div,
-		_List_fromArray(
-			[
-				$elm$html$Html$Attributes$class('chips')
-			]),
-		_List_fromArray(
-			[
-				A2(
-				$author$project$Main$pill,
-				$author$project$Main$modeLabel(status.K),
-				'sage'),
-				A2(
-				$author$project$Main$pill,
-				'Veilid ' + $author$project$Main$veilidLabel(status),
-				$author$project$Main$attachedTone(status)),
-				A2($author$project$Main$pill, 'DHT ' + status.f.Z, 'lavender'),
-				A2(
-				$author$project$Main$pill,
-				status.f.N ? 'Route ready' : 'Route pending',
-				status.f.N ? 'sage' : 'honey')
-			]));
 };
 var $author$project$Main$Copy = F2(
 	function (a, b) {
@@ -7313,16 +7398,110 @@ var $author$project$Main$sturdyrefCard = F4(
 									[
 										$elm$html$Html$text(
 										_Utils_eq(
-											model.A,
+											model.C,
 											$elm$core$Maybe$Just(key)) ? 'Copied!' : 'Copy')
 									]))
 							]))
 					]));
 		}
 	});
+var $author$project$Main$folderSturdyrefs = F2(
+	function (model, folder) {
+		return (folder.F === 'share') ? A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('stack folder-refs')
+				]),
+			_List_fromArray(
+				[
+					A4($author$project$Main$sturdyrefCard, model, 'Read-only', folder.K + ':read-only', folder.u.ay),
+					A4($author$project$Main$sturdyrefCard, model, 'Read-write', folder.K + ':read-write', folder.u.az)
+				])) : A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('stack folder-refs')
+				]),
+			_List_fromArray(
+				[
+					A4($author$project$Main$sturdyrefCard, model, 'Connected sturdyref', folder.K + ':connected', folder.u.aa)
+				]));
+	});
+var $author$project$Main$folderCard = F2(
+	function (model, folder) {
+		return A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('card folder-card')
+				]),
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$div,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('folder-head')
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$h2,
+							_List_Nil,
+							_List_fromArray(
+								[
+									$elm$html$Html$text(folder.L)
+								])),
+							A2(
+							$elm$html$Html$span,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('pill pill-sage')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text(
+									$author$project$Main$folderModeLabel(folder))
+								]))
+						])),
+					A2(
+					$elm$html$Html$p,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('meta')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text(
+							'Access: ' + $author$project$Main$emptyDash(folder.N))
+						])),
+					A2(
+					$elm$html$Html$p,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('eyebrow')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text('Path')
+						])),
+					A2(
+					$elm$html$Html$code,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('mono')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text(folder.Q)
+						])),
+					A2($author$project$Main$folderSturdyrefs, model, folder)
+				]));
+	});
 var $author$project$Main$sturdyrefCards = F2(
 	function (model, status) {
-		return (status.K === 'share') ? A2(
+		return (status.F === 'share') ? A2(
 			$elm$html$Html$div,
 			_List_fromArray(
 				[
@@ -7330,8 +7509,8 @@ var $author$project$Main$sturdyrefCards = F2(
 				]),
 			_List_fromArray(
 				[
-					A4($author$project$Main$sturdyrefCard, model, 'Read-only', 'read-only', status.I.bc),
-					A4($author$project$Main$sturdyrefCard, model, 'Read-write', 'read-write', status.I.bd)
+					A4($author$project$Main$sturdyrefCard, model, 'Read-only', 'read-only', status.u.ay),
+					A4($author$project$Main$sturdyrefCard, model, 'Read-write', 'read-write', status.u.az)
 				])) : A2(
 			$elm$html$Html$div,
 			_List_fromArray(
@@ -7340,7 +7519,7 @@ var $author$project$Main$sturdyrefCards = F2(
 				]),
 			_List_fromArray(
 				[
-					A4($author$project$Main$sturdyrefCard, model, 'Connected sturdyref', 'connected', status.I.aM),
+					A4($author$project$Main$sturdyrefCard, model, 'Connected sturdyref', 'connected', status.u.aa),
 					A2(
 					$elm$html$Html$div,
 					_List_fromArray(
@@ -7359,21 +7538,159 @@ var $author$project$Main$sturdyrefCards = F2(
 								[
 									$elm$html$Html$text(
 									'Access mode: ' + $author$project$Main$emptyDash(
-										A2($elm$core$Maybe$withDefault, status.R, status.I.aG)))
+										A2($elm$core$Maybe$withDefault, status.N, status.u.aO)))
 								]))
 						]))
 				]));
 	});
-var $elm$core$Maybe$map = F2(
-	function (f, maybe) {
-		if (!maybe.$) {
-			var value = maybe.a;
-			return $elm$core$Maybe$Just(
-				f(value));
-		} else {
-			return $elm$core$Maybe$Nothing;
-		}
+var $author$project$Main$folderGarden = F2(
+	function (model, status) {
+		return $author$project$Main$multiFolder(status) ? A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('stack')
+				]),
+			A2(
+				$elm$core$List$map,
+				$author$project$Main$folderCard(model),
+				status.x)) : A2($author$project$Main$sturdyrefCards, model, status);
 	});
+var $author$project$Main$modeLabel = function (status) {
+	return ($author$project$Main$multiFolder(status) || (status.F === 'multi')) ? 'Multi-folder peer' : ((status.F === 'share') ? 'Sharing' : 'Joining');
+};
+var $author$project$Main$peerCard = function (status) {
+	return A2(
+		$elm$html$Html$div,
+		_List_fromArray(
+			[
+				$elm$html$Html$Attributes$class('card')
+			]),
+		_List_fromArray(
+			[
+				A2(
+				$elm$html$Html$h2,
+				_List_Nil,
+				_List_fromArray(
+					[
+						$elm$html$Html$text('This peer')
+					])),
+				A2(
+				$elm$html$Html$p,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('meta')
+					]),
+				_List_fromArray(
+					[
+						$elm$html$Html$text(
+						'Mode: ' + $author$project$Main$modeLabel(status))
+					])),
+				$author$project$Main$multiFolder(status) ? A2(
+				$elm$html$Html$p,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('meta')
+					]),
+				_List_fromArray(
+					[
+						$elm$html$Html$text(
+						'Folders: ' + A2(
+							$elm$core$String$join,
+							', ',
+							A2(
+								$elm$core$List$map,
+								function ($) {
+									return $.L;
+								},
+								status.x)))
+					])) : A2(
+				$elm$html$Html$div,
+				_List_Nil,
+				_List_fromArray(
+					[
+						A2(
+						$elm$html$Html$p,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('meta')
+							]),
+						_List_fromArray(
+							[
+								$elm$html$Html$text(
+								'Access: ' + $author$project$Main$emptyDash(status.N))
+							])),
+						A2(
+						$elm$html$Html$p,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('eyebrow')
+							]),
+						_List_fromArray(
+							[
+								$elm$html$Html$text('Folder')
+							])),
+						A2(
+						$elm$html$Html$code,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('mono')
+							]),
+						_List_fromArray(
+							[
+								$elm$html$Html$text(status.ah)
+							]))
+					]))
+			]));
+};
+var $author$project$Main$attachedTone = function (status) {
+	return status.f.Y ? 'sage' : 'honey';
+};
+var $author$project$Main$pill = F2(
+	function (label, tone) {
+		return A2(
+			$elm$html$Html$span,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('pill pill-' + tone)
+				]),
+			_List_fromArray(
+				[
+					$elm$html$Html$text(label)
+				]));
+	});
+var $author$project$Main$veilidLabel = function (status) {
+	return status.f.Y ? ($elm$core$String$isEmpty(status.f.aF) ? 'attached' : status.f.aF) : 'attaching';
+};
+var $author$project$Main$statusPills = function (status) {
+	return A2(
+		$elm$html$Html$div,
+		_List_fromArray(
+			[
+				$elm$html$Html$Attributes$class('chips')
+			]),
+		_List_fromArray(
+			[
+				A2(
+				$author$project$Main$pill,
+				$author$project$Main$modeLabel(status),
+				'sage'),
+				A2(
+				$author$project$Main$pill,
+				'Veilid ' + $author$project$Main$veilidLabel(status),
+				$author$project$Main$attachedTone(status)),
+				A2($author$project$Main$pill, 'DHT ' + status.f.ad, 'lavender'),
+				A2(
+				$author$project$Main$pill,
+				status.f.S ? 'Route ready' : 'Route pending',
+				status.f.S ? 'sage' : 'honey'),
+				$author$project$Main$multiFolder(status) ? A2(
+				$author$project$Main$pill,
+				$elm$core$String$fromInt(
+					$elm$core$List$length(status.x)) + ' folders',
+				'lavender') : $elm$html$Html$text('')
+			]));
+};
 var $author$project$Main$veilidCard = F2(
 	function (model, status) {
 		return A2(
@@ -7411,7 +7728,7 @@ var $author$project$Main$veilidCard = F2(
 					_List_fromArray(
 						[
 							$elm$html$Html$text(
-							'Public internet: ' + (status.f.bb ? 'ready' : 'waiting'))
+							'Public internet: ' + (status.f.bf ? 'ready' : 'waiting'))
 						])),
 					A2(
 					$elm$html$Html$p,
@@ -7422,7 +7739,7 @@ var $author$project$Main$veilidCard = F2(
 					_List_fromArray(
 						[
 							$elm$html$Html$text(
-							'Private route: ' + (status.f.N ? ($elm$core$String$fromInt(status.f.bg) + ' bytes') : 'not ready'))
+							'Private route: ' + (status.f.S ? ($elm$core$String$fromInt(status.f.bi) + ' bytes') : 'not ready'))
 						])),
 					A2(
 					$elm$html$Html$p,
@@ -7432,7 +7749,7 @@ var $author$project$Main$veilidCard = F2(
 						]),
 					_List_fromArray(
 						[
-							$elm$html$Html$text('DHT record: ' + status.f.Z)
+							$elm$html$Html$text('DHT record: ' + status.f.ad)
 						])),
 					A2(
 					$elm$html$Html$p,
@@ -7448,8 +7765,8 @@ var $author$project$Main$veilidCard = F2(
 								'—',
 								A2(
 									$elm$core$Maybe$map,
-									$author$project$Main$formatTime(model.y),
-									status.f.aP)))
+									$author$project$Main$formatTime(model.A),
+									status.f.aW)))
 						])),
 					A2(
 					$elm$html$Html$code,
@@ -7460,7 +7777,7 @@ var $author$project$Main$veilidCard = F2(
 					_List_fromArray(
 						[
 							$elm$html$Html$text(
-							A2($elm$core$Maybe$withDefault, 'No DHT record on this peer yet.', status.f.aQ))
+							A2($elm$core$Maybe$withDefault, 'No DHT record on this peer yet.', status.f.aX))
 						]))
 				]));
 	});
@@ -7480,10 +7797,10 @@ var $author$project$Main$viewSection = F2(
 							$author$project$Main$statusPills(status),
 							$author$project$Main$peerCard(status),
 							A2($author$project$Main$veilidCard, model, status),
-							A2($author$project$Main$sturdyrefCards, model, status)
+							A2($author$project$Main$folderGarden, model, status)
 						]));
 			case 1:
-				return A2($author$project$Main$filesCard, model, status);
+				return A2($author$project$Main$filesSection, model, status);
 			default:
 				return A2($author$project$Main$activityCard, model, status);
 		}
@@ -7499,7 +7816,7 @@ var $author$project$Main$view = function (model) {
 			[
 				$author$project$Main$topBar(model),
 				function () {
-				var _v0 = model.B;
+				var _v0 = model.D;
 				if (!_v0.$) {
 					var message = _v0.a;
 					return A2(
@@ -7517,7 +7834,7 @@ var $author$project$Main$view = function (model) {
 				}
 			}(),
 				function () {
-				var _v1 = model.H;
+				var _v1 = model.M;
 				if (_v1.$ === 1) {
 					return A2(
 						$elm$html$Html$div,
@@ -7546,6 +7863,6 @@ var $author$project$Main$view = function (model) {
 			]));
 };
 var $author$project$Main$main = $elm$browser$Browser$element(
-	{aY: $author$project$Main$init, bn: $author$project$Main$subscriptions, bs: $author$project$Main$update, bu: $author$project$Main$view});
+	{a2: $author$project$Main$init, bp: $author$project$Main$subscriptions, bu: $author$project$Main$update, bw: $author$project$Main$view});
 _Platform_export({'Main':{'init':$author$project$Main$main(
 	$elm$json$Json$Decode$succeed(0))(0)}});}(this));

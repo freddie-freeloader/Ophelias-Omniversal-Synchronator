@@ -57,12 +57,13 @@
   };
 
   scripts.test-unit = {
-    description = "Run framing, capability, identity, and UI unit tests";
+    description = "Run framing, capability, identity, config, and UI unit tests";
     exec = ''
       set -eu
       "$DEVENV_ROOT/tests/unit-framing.scm"
       "$DEVENV_ROOT/tests/unit-capability.scm"
       "$DEVENV_ROOT/tests/unit-identity.scm"
+      "$DEVENV_ROOT/tests/unit-config.scm"
       "$DEVENV_ROOT/tests/unit-ui.scm"
     '';
   };
@@ -97,8 +98,8 @@
     echo "Ophelia's Omniversal Synchronator"
     echo "  build-bridge   compile veilid-bridge"
     echo "  build-ui       compile the Elm status dashboard"
-    echo "  test-unit      framing, capability, identity, and UI tests"
+    echo "  test-unit      framing, capability, identity, config, and UI tests"
     echo "  test-e2e       live Veilid two-peer suite"
-    echo "  synchronator   share or join a folder"
+    echo "  synchronator   share, join, or run a multi-folder config"
   '';
 }

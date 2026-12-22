@@ -14,6 +14,9 @@
             save-dht-identity
             load-sturdyrefs
             save-sturdyrefs
+            folder-identity-dir
+            load-folder-sturdyrefs
+            save-folder-sturdyrefs
             sturdyref-swiss
             sturdyref-dht-hint
             make-persisted-sturdyref))
@@ -50,6 +53,20 @@
 (define (save-sturdyrefs state-dir ro-ref rw-ref)
   (write-text-file (state-path state-dir "sturdyref-ro") ro-ref)
   (write-text-file (state-path state-dir "sturdyref-rw") rw-ref))
+
+(define (folder-identity-dir state-dir folder-id)
+  "Per-folder state under STATE-DIR/folders/FOLDER-ID."
+  (join-path (join-path state-dir "folders") folder-id))
+
+(define (load-folder-sturdyrefs state-dir folder-id)
+  (let ((dir (folder-identity-dir state-dir folder-id)))
+    (and (file-exists? dir)
+         (load-sturdyrefs dir))))
+
+(define (save-folder-sturdyrefs state-dir folder-id ro-ref rw-ref)
+  (let ((dir (folder-identity-dir state-dir folder-id)))
+    (ensure-directory-tree dir)
+    (save-sturdyrefs dir ro-ref rw-ref)))
 
 (define (sturdyref-swiss sturdyref-string)
   (ocapn-sturdyref-swiss-num (string->ocapn-id sturdyref-string)))

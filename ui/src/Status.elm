@@ -1,6 +1,7 @@
 module Status exposing
     ( Activity
     , File
+    , Folder
     , Status
     , Sturdyrefs
     , Veilid
@@ -15,6 +16,19 @@ type alias Status =
     , folder : String
     , access : String
     , veilid : Veilid
+    , sturdyrefs : Sturdyrefs
+    , files : List File
+    , folders : List Folder
+    , activity : List Activity
+    }
+
+
+type alias Folder =
+    { id : String
+    , name : String
+    , mode : String
+    , path : String
+    , access : String
     , sturdyrefs : Sturdyrefs
     , files : List File
     , activity : List Activity
@@ -55,19 +69,83 @@ type alias Activity =
     { time : Int
     , kind : String
     , message : String
+    , folder : Maybe String
     }
 
 
 decoder : Decoder Status
 decoder =
-    Decode.map7 Status
+    Decode.map8 Status
         (Decode.field "mode" stringOrEmpty)
         (Decode.field "folder" stringOrEmpty)
         (Decode.field "access" stringOrEmpty)
         (Decode.field "veilid" veilidDecoder)
         (Decode.field "sturdyrefs" sturdyrefsDecoder)
         (Decode.field "files" (Decode.list fileDecoder))
+        (Decode.oneOf
+            [ Decode.field "folders" (Decode.list folderDecoder)
+            , Decode.succeed []
+            ]
+        )
         (Decode.field "activity" (Decode.list activityDecoder))
+        |> Decode.andThen withFallbackFolder
+
+
+withFallbackFolder : Status -> Decoder Status
+withFallbackFolder status =
+    if List.isEmpty status.folders then
+        Decode.succeed
+            { status
+                | folders =
+                    [ { id = "default"
+                      , name = fallbackName status.folder
+                      , mode = status.mode
+                      , path = status.folder
+                      , access = status.access
+                      , sturdyrefs = status.sturdyrefs
+                      , files = status.files
+                      , activity = status.activity
+                      }
+                    ]
+            }
+
+    else
+        Decode.succeed status
+
+
+fallbackName : String -> String
+fallbackName path =
+    case List.reverse (String.split "/" path) of
+        first :: _ ->
+            if String.isEmpty first then
+                "Folder"
+
+            else
+                first
+
+        [] ->
+            "Folder"
+
+
+folderDecoder : Decoder Folder
+folderDecoder =
+    Decode.map8 Folder
+        (Decode.field "id" stringOrEmpty)
+        (Decode.field "name" stringOrEmpty)
+        (Decode.field "mode" stringOrEmpty)
+        (Decode.field "path" stringOrEmpty)
+        (Decode.field "access" stringOrEmpty)
+        (Decode.field "sturdyrefs" sturdyrefsDecoder)
+        (Decode.oneOf
+            [ Decode.field "files" (Decode.list fileDecoder)
+            , Decode.succeed []
+            ]
+        )
+        (Decode.oneOf
+            [ Decode.field "activity" (Decode.list activityDecoder)
+            , Decode.succeed []
+            ]
+        )
 
 
 veilidDecoder : Decoder Veilid
@@ -112,10 +190,15 @@ fileDecoder =
 
 activityDecoder : Decoder Activity
 activityDecoder =
-    Decode.map3 Activity
+    Decode.map4 Activity
         (Decode.field "time" Decode.int)
         (Decode.field "kind" Decode.string)
         (Decode.field "message" Decode.string)
+        (Decode.oneOf
+            [ Decode.field "folder" (Decode.nullable Decode.string)
+            , Decode.succeed Nothing
+            ]
+        )
 
 
 stringOrEmpty : Decoder String

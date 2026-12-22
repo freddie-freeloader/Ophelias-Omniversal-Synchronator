@@ -1,0 +1,30 @@
+{
+  "state": "~/.synchronator/peer",
+  "poll_interval": 1,
+  "ui": {
+    "bind": "127.0.0.1",
+    "port": 8384
+  },
+  "folders": [
+    {
+      "id": "notes",
+      "name": "Notes",
+      "path": "~/Notes",
+      "mode": "share"
+    },
+    {
+      "id": "journal",
+      "name": "Journal",
+      "path": "~/Journal",
+      "mode": "share"
+    },
+    {
+      "id": "inbox",
+      "name": "Inbox",
+      "path": "~/Inbox",
+      "mode": "join",
+      "sturdyref": "ocapn://example.veilid/s/replace-with-a-real-sturdyref?dht=...",
+      "access": "read-write"
+    }
+  ]
+}
