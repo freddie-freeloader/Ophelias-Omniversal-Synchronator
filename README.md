@@ -54,7 +54,15 @@ That environment provides:
 - Guile 3.0
 - Spritely Goblins and its Guile dependencies (Fibers, gcrypt, GnuTLS, websocket)
 - a Rust toolchain new enough for `veilid-core` 0.5.8 (`rustc` >= 1.89)
+- Elm 0.19, used to compile the local status dashboard
 - Cap'n Proto, pkg-config, and the other native libraries the bridge needs
+
+The dashboard reuses [Ophelia's Flowers](https://github.com/freddie-freeloader/ophelias-flowers)
+as a git submodule at `vendor/ophelias-flowers`. After cloning:
+
+```sh
+git submodule update --init
+```
 
 direnv users can `direnv allow` and let `.envrc` load the same shell.
 
@@ -67,6 +75,15 @@ build-bridge
 The bridge binary is written to
 `bridge/veilid-bridge/target/release/veilid-bridge`.
 `devenv.lock` pins the Nix inputs used to realize this environment.
+
+Compile the Elm dashboard when the UI sources change:
+
+```sh
+build-ui
+```
+
+The compiled assets are written to `ui/dist`. That bundle is committed so
+`--ui-port` works without a separate frontend toolchain at runtime.
 
 ## CLI
 
@@ -108,6 +125,27 @@ key and owner keypair, the minted sturdyrefs, and the sync index. Anyone
 who holds a sturdyref can exercise that capability, so treat read-write
 refs and the `--state` directory as secrets.
 
+## Local status UI
+
+Each peer can serve a local dashboard, similar in spirit to Syncthing's
+browser page. The server binds strictly to `127.0.0.1`.
+
+```sh
+./bin/synchronator share \
+  --folder ~/Notes \
+  --state ~/.synchronator/notes-share \
+  --ui-port 8384
+```
+
+Then open [http://127.0.0.1:8384](http://127.0.0.1:8384). `--ui` is a
+shorthand for `--ui-port 8384`. A joining peer uses the same flags; give
+each local peer its own port.
+
+The page shows sharing or joining mode, Veilid attachment, the DHT record
+and private-route status, sturdyrefs with Copy buttons, the synced file
+list, and a live activity feed. `/api/status` returns the same snapshot as
+JSON. The dashboard is an Elm app styled with Ophelia's Flowers.
+
 ## Persistent DHT-backed sturdyrefs
 
 A sharing peer keeps a stable identity in `--state`:
@@ -133,7 +171,8 @@ the same capabilities across that restart.
 ## Tests
 
 Unit tests cover framing, JSON, the local read-only capability wrapper,
-and persistent DHT sturdyref identity. They do not use Veilid:
+persistent DHT sturdyref identity, and the local status API and dashboard
+endpoints. They do not use Veilid:
 
 ```sh
 devenv shell -- test-unit
@@ -155,9 +194,11 @@ reconnects with the original sturdyrefs.
 
 On this development VM, Nix and devenv 2.4.0 were installed, then
 `devenv shell` realized Guile 3.0.11, Goblins 0.18.0, and rustc 1.99.1.
-`build-bridge` compiled `veilid-bridge` inside that shell. `test-unit`
-passed: framing 7, capability 5, identity 10. Veilid bootstrap attached
-and `test-e2e` passed over live private routes:
+`build-bridge` compiled `veilid-bridge` inside that shell. `build-ui`
+compiled the Elm dashboard against Ophelia's Flowers v1.3.0. `test-unit`
+passed: framing 7, capability 5, identity 10, UI 22. Veilid bootstrap
+attached and `test-e2e` passed over live private routes, including the
+loopback status UI on the share, join, and read-only peers:
 
 - initial sync of existing files
 - create, edit, and delete propagation
@@ -175,6 +216,9 @@ and `test-e2e` passed over live private routes:
   original sturdyref, and pulled `after-restart.txt`
 - after restart, the original read-only sturdyref still rejected
   `write-file`, and `nope.txt` was not created on the share
+- the local dashboard bound to `127.0.0.1`, served the Elm bundle and
+  Flowers stylesheet, and `/api/status` reported DHT-backed sturdyrefs
+  for share and join peers, including after the sharing-peer restart
 
 No local fake network mode was used for that run.
 
@@ -194,7 +238,7 @@ No local fake network mode was used for that run.
   published route can take a short time to become visible to other peers.
 - The bridge stores Veilid node state with insecure local storage, which is
   acceptable for this prototype and not for production secrets.
-- There is no GUI, no multi-folder index, and no NAT story beyond whatever
-  Veilid provides on the host network.
+- The local status UI is a read-only dashboard. There is no multi-folder
+  index, and no NAT story beyond whatever Veilid provides on the host network.
 - Files with `..` or absolute paths are rejected. Names starting with
   `.synchronator` are ignored.

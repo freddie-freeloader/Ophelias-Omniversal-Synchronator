@@ -75,6 +75,33 @@ stop_pid() {
   wait "$pid" 2>/dev/null || true
 }
 
+check_ui() {
+  port=$1
+  mode=$2
+  python3 - "$port" "$mode" <<'PY'
+import json, sys, urllib.request
+port, mode = sys.argv[1], sys.argv[2]
+base = f"http://127.0.0.1:{port}"
+html = urllib.request.urlopen(base + "/", timeout=5).read().decode()
+if "/elm.js" not in html or "/flowers.css" not in html:
+    raise SystemExit(f"{mode} dashboard HTML is missing Elm or Flowers assets")
+status = json.load(urllib.request.urlopen(base + "/api/status", timeout=5))
+if status.get("mode") != mode:
+    raise SystemExit(f"expected {mode} status, got {status.get('mode')}")
+veilid = status.get("veilid") or {}
+if not veilid.get("dht_record"):
+    raise SystemExit(f"{mode} status is missing the DHT record")
+refs = status.get("sturdyrefs") or {}
+if mode == "share":
+    if not refs.get("read_only") or not refs.get("read_write"):
+        raise SystemExit("share status is missing sturdyrefs")
+else:
+    if not refs.get("connected"):
+        raise SystemExit("join status is missing the connected sturdyref")
+print(f"{mode} UI ok on {port}")
+PY
+}
+
 fail() {
   echo "FAIL: $*" >&2
   echo "---- share log ----" >&2
@@ -103,6 +130,7 @@ printf 'journal entry\n' > "$WORKDIR/share/journal.md"
   --state "$WORKDIR/share-state" \
   --refs "$WORKDIR/refs.txt" \
   --listen-port 24151 \
+  --ui-port 24161 \
   >"$WORKDIR/share.log" 2>&1 &
 SHARE_PID=$!
 
@@ -113,6 +141,7 @@ RW_REF=$(sed -n 's/^read-write: //p' "$WORKDIR/refs.txt")
 echo "$RO_REF" | grep -q "dht=" || fail "read-only sturdyref is not DHT-backed"
 echo "$RW_REF" | grep -q "dht=" || fail "read-write sturdyref is not DHT-backed"
 echo "minted DHT-backed sturdyrefs"
+check_ui 24161 share || fail "share status UI did not report DHT sturdyrefs"
 
 "$ROOT/bin/synchronator" join \
   --folder "$WORKDIR/join" \
@@ -120,10 +149,12 @@ echo "minted DHT-backed sturdyrefs"
   --sturdyref "$RW_REF" \
   --mode read-write \
   --listen-port 24152 \
+  --ui-port 24162 \
   >"$WORKDIR/join.log" 2>&1 &
 JOIN_PID=$!
 
 wait_content "$WORKDIR/join/note.txt" "hello notes" 120 || fail "initial sync of note.txt"
+check_ui 24162 join || fail "join status UI did not report the connected sturdyref"
 wait_content "$WORKDIR/join/journal.md" "journal entry" 30 || fail "initial sync of journal.md"
 echo "initial sync ok"
 
@@ -177,10 +208,12 @@ echo "conflict handling ok"
   --sturdyref "$RO_REF" \
   --mode read-only \
   --listen-port 24153 \
+  --ui-port 24163 \
   >"$WORKDIR/ro.log" 2>&1 &
 RO_PID=$!
 
 wait_content "$WORKDIR/ro/note.txt" "edited on share" 180 || fail "read-only peer did not pull"
+check_ui 24163 join || fail "read-only join status UI did not come up"
 grep -q "enlivened remote folder capability (read)" "$WORKDIR/ro.log" || fail "read-only join did not receive a read capability"
 printf 'read-only write attempt\n' > "$WORKDIR/ro/should-not-push.txt"
 sleep 8
@@ -237,10 +270,12 @@ rm -f "$WORKDIR/refs.txt"
   --state "$WORKDIR/share-state" \
   --refs "$WORKDIR/refs.txt" \
   --listen-port 24151 \
+  --ui-port 24161 \
   >"$WORKDIR/share-restart.log" 2>&1 &
 SHARE_PID=$!
 
 wait_for "$WORKDIR/refs.txt" 180 || fail "restarted share peer never reprinted sturdyrefs"
+check_ui 24161 share || fail "restarted share status UI did not report DHT sturdyrefs"
 RO_REF_RESTART=$(sed -n 's/^read-only: //p' "$WORKDIR/refs.txt")
 RW_REF_RESTART=$(sed -n 's/^read-write: //p' "$WORKDIR/refs.txt")
 [ "$RO_REF_RESTART" = "$RO_REF" ] || fail "read-only sturdyref changed after restart"

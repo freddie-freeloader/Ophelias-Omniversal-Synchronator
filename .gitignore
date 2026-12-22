@@ -1,4 +1,5 @@
 /bridge/veilid-bridge/target/
+/ui/elm-stuff/
 /.cache/
 /tmp/
 *.log

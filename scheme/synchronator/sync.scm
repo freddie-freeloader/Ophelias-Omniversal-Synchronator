@@ -7,6 +7,7 @@
   #:use-module (goblins vat)
   #:use-module (goblins actor-lib on)
   #:use-module (synchronator fs)
+  #:use-module (synchronator status)
   #:export (^folder-host
             read-only-facet
             sync-once
@@ -38,11 +39,13 @@
     (unless (safe-relative-path? path)
       (error "refusing unsafe path" path))
     (write-file-bytes (join-path folder path) bytes)
+    (status-log! "updated" (string-append "updated " path))
     'ok]
    [(delete-file path)
     (unless (safe-relative-path? path)
       (error "refusing unsafe path" path))
     (delete-file-path (join-path folder path))
+    (status-log! "deleted" (string-append "deleted " path))
     'ok]))
 
 (define (^read-only-folder bcom host)
@@ -53,8 +56,10 @@
    [(manifest) ($ host 'manifest)]
    [(read-file path) ($ host 'read-file path)]
    [(write-file path bytes)
+    (status-log! "rejected" (string-append "read-only write rejected: " path))
     (error "read-only capability: write-file denied")]
    [(delete-file path)
+    (status-log! "rejected" (string-append "read-only delete rejected: " path))
     (error "read-only capability: delete-file denied")]))
 
 (define (read-only-facet host)
@@ -153,9 +158,10 @@
          (remote-map (manifest-map remote-entries))
          (local-map (manifest-map local-entries))
          (index (load-index state-dir)))
-    (define (log . args)
+    (define (log kind . args)
       (apply format log-port args)
-      (force-output log-port))
+      (force-output log-port)
+      (status-log! kind (string-trim-both (apply format #f args))))
     (for-each
      (lambda (path)
        (let* ((local (hash-ref local-map path))
@@ -173,65 +179,65 @@
 
           ;; First sight of a path: no shared base yet.
           ((and (not base) remote-hash (not local-hash))
-           (log "pull ~a\n" path)
+           (log "synced" "pull ~a\n" path)
            (let ((hash (pull-file vat remote folder path)))
              (set! index (index-set index path hash))))
 
           ((and (not base) local-hash (not remote-hash) writable?)
-           (log "push new ~a\n" path)
+           (log "updated" "push new ~a\n" path)
            (let ((hash (push-file vat remote folder path)))
              (set! index (index-set index path hash))))
 
           ((and (not base) local-hash remote-hash)
            (let ((conflict (save-conflict folder path peer-label)))
-             (log "conflict on ~a; saved ~a\n" path conflict)
+             (log "conflict" "conflict on ~a; saved ~a\n" path conflict)
              (let ((hash (pull-file vat remote folder path)))
                (set! index (index-set index path hash)))))
 
           ((and (not remote-hash) local-hash (not local-changed?))
-           (log "delete local ~a\n" path)
+           (log "deleted" "delete local ~a\n" path)
            (delete-file-path (join-path folder path))
            (set! index (index-remove index path)))
 
           ((and (not local-hash) remote-hash (not remote-changed?) writable?)
-           (log "delete remote ~a\n" path)
+           (log "deleted" "delete remote ~a\n" path)
            (remote-call vat remote 'delete-file path)
            (set! index (index-remove index path)))
 
           ((and (not local-hash) remote-hash remote-changed?)
-           (log "restore remotely changed ~a after local delete\n" path)
+           (log "synced" "restore remotely changed ~a after local delete\n" path)
            (let ((hash (pull-file vat remote folder path)))
              (set! index (index-set index path hash))))
 
           ((and local-hash (not remote-hash) local-changed? writable?)
-           (log "push new ~a\n" path)
+           (log "updated" "push new ~a\n" path)
            (let ((hash (push-file vat remote folder path)))
              (set! index (index-set index path hash))))
 
           ((and local-hash (not remote-hash) (not writable?))
-           (log "read-only peer keeping local-only ~a\n" path))
+           (log "kept" "read-only peer keeping local-only ~a\n" path))
 
           ((and remote-hash (not local-changed?))
-           (log "pull ~a\n" path)
+           (log "synced" "pull ~a\n" path)
            (let ((hash (pull-file vat remote folder path)))
              (set! index (index-set index path hash))))
 
           ((and local-hash local-changed? (not remote-changed?) writable?)
-           (log "push ~a\n" path)
+           (log "updated" "push ~a\n" path)
            (let ((hash (push-file vat remote folder path)))
              (set! index (index-set index path hash))))
 
           ((and local-hash local-changed? (not remote-changed?) (not writable?))
-           (log "read-only peer keeping local edit of ~a\n" path))
+           (log "kept" "read-only peer keeping local edit of ~a\n" path))
 
           ((and local-hash remote-hash local-changed? remote-changed?)
            (let ((conflict (save-conflict folder path peer-label)))
-             (log "conflict on ~a; saved ~a\n" path conflict)
+             (log "conflict" "conflict on ~a; saved ~a\n" path conflict)
              (let ((hash (pull-file vat remote folder path)))
                (set! index (index-set index path hash)))))
 
           (else
-           (log "unhandled sync state for ~a\n" path)))))
+           (log "note" "unhandled sync state for ~a\n" path)))))
      (all-paths local-map remote-map index))
     (save-index state-dir index)
     index))

@@ -16,6 +16,7 @@
     pkgs.sqlite
     pkgs.python3
     pkgs.which
+    pkgs.elmPackages.elm
   ];
 
   languages.rust = {
@@ -38,13 +39,31 @@
     '';
   };
 
+  scripts.build-ui = {
+    description = "Compile the Elm status dashboard";
+    exec = ''
+      set -eu
+      if [ ! -f "$DEVENV_ROOT/vendor/ophelias-flowers/flowers.css" ]; then
+        echo "Ophelia's Flowers submodule is missing. Run: git submodule update --init" >&2
+        exit 1
+      fi
+      mkdir -p "$DEVENV_ROOT/ui/dist"
+      cd "$DEVENV_ROOT/ui"
+      elm make src/Main.elm --optimize --output=dist/elm.js
+      cp public/index.html dist/index.html
+      cp public/app.css dist/app.css
+      cp "$DEVENV_ROOT/vendor/ophelias-flowers/flowers.css" dist/flowers.css
+    '';
+  };
+
   scripts.test-unit = {
-    description = "Run framing and capability unit tests";
+    description = "Run framing, capability, identity, and UI unit tests";
     exec = ''
       set -eu
       "$DEVENV_ROOT/tests/unit-framing.scm"
       "$DEVENV_ROOT/tests/unit-capability.scm"
       "$DEVENV_ROOT/tests/unit-identity.scm"
+      "$DEVENV_ROOT/tests/unit-ui.scm"
     '';
   };
 
@@ -77,7 +96,8 @@
   enterShell = ''
     echo "Ophelia's Omniversal Synchronator"
     echo "  build-bridge   compile veilid-bridge"
-    echo "  test-unit      framing, capability, and identity tests"
+    echo "  build-ui       compile the Elm status dashboard"
+    echo "  test-unit      framing, capability, identity, and UI tests"
     echo "  test-e2e       live Veilid two-peer suite"
     echo "  synchronator   share or join a folder"
   '';
