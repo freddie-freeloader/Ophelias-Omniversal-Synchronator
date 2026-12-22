@@ -13,7 +13,8 @@
             sync-once
             load-index
             save-index
-            remote-call))
+            remote-call
+            folder-index-dir))
 
 (define (alist-ref* alist key)
   (let ((pair (assoc key alist)))
@@ -26,8 +27,11 @@
         (make-hash-table)
         entries))
 
-(define (^folder-host bcom folder)
+(define* (^folder-host bcom folder #:optional folder-id folder-label)
   (ensure-directory folder)
+  (define (note kind verb path)
+    (let ((prefix (if folder-label (string-append folder-label ": ") "")))
+      (status-log! kind (string-append prefix verb " " path) folder-id)))
   (methods
    [(access) 'read-write]
    [(manifest) (scan-folder folder)]
@@ -39,13 +43,13 @@
     (unless (safe-relative-path? path)
       (error "refusing unsafe path" path))
     (write-file-bytes (join-path folder path) bytes)
-    (status-log! "updated" (string-append "updated " path))
+    (note "updated" "updated" path)
     'ok]
    [(delete-file path)
     (unless (safe-relative-path? path)
       (error "refusing unsafe path" path))
     (delete-file-path (join-path folder path))
-    (status-log! "deleted" (string-append "deleted " path))
+    (note "deleted" "deleted" path)
     'ok]))
 
 (define (^read-only-folder bcom host)
@@ -67,6 +71,9 @@
 
 (define (index-path state-dir)
   (join-path state-dir "sync-index.scm"))
+
+(define (folder-index-dir state-dir folder-id)
+  (join-path (join-path state-dir "folders") folder-id))
 
 (define (load-index state-dir)
   (let ((path (index-path state-dir)))
@@ -147,10 +154,11 @@
     conflict))
 
 (define* (sync-once vat remote folder state-dir
-                    #:key (peer-label "peer") (log-port (current-output-port)))
+                    #:key (peer-label "peer") (log-port (current-output-port))
+                    folder-id folder-label)
   "Reconcile FOLDER with REMOTE. Returns an updated index alist."
   (ensure-directory folder)
-  (ensure-directory state-dir)
+  (ensure-directory-tree state-dir)
   (let* ((access (remote-call vat remote 'access))
          (writable? (eq? access 'read-write))
          (remote-entries (remote-call vat remote 'manifest))
@@ -161,7 +169,11 @@
     (define (log kind . args)
       (apply format log-port args)
       (force-output log-port)
-      (status-log! kind (string-trim-both (apply format #f args))))
+      (let* ((message (string-trim-both (apply format #f args)))
+             (tagged (if folder-label
+                         (string-append folder-label ": " message)
+                         message)))
+        (status-log! kind tagged folder-id)))
     (for-each
      (lambda (path)
        (let* ((local (hash-ref local-map path))

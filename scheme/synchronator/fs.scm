@@ -9,6 +9,7 @@
   #:use-module (goblins utils crypto)
   #:use-module (synchronator bytes)
   #:export (ensure-directory
+            ensure-directory-tree
             scan-folder
             read-file-bytes
             write-file-bytes
@@ -24,6 +25,18 @@
 (define (ensure-directory path)
   (unless (file-exists? path)
     (mkdir path)))
+
+(define (ensure-directory-tree path)
+  "Create PATH and any missing parents."
+  (unless (or (string-null? path)
+              (string=? path ".")
+              (string=? path "/")
+              (file-exists? path))
+    (let ((parent (dirname path)))
+      (unless (or (string=? parent path) (string=? parent "."))
+        (ensure-directory-tree parent)))
+    (unless (file-exists? path)
+      (mkdir path))))
 
 (define (join-path a b)
   (string-append a "/" b))

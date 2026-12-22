@@ -110,7 +110,13 @@
       (cond
        ((= i (vector-length files)) #f)
        ((eq? (alist-ref* (vector-ref files i) "conflict") #t) #t)
-       (else (loop (1+ i)))))))
+       (else (loop (1+ i))))))
+  (let ((folders (alist-ref* payload "folders")))
+    (test-assert "share status includes a folders array"
+      (and (vector? folders) (= (vector-length folders) 1)))
+    (test-equal "single-folder share status keeps the folder path"
+      folder
+      (alist-ref* (vector-ref folders 0) "path"))))
 
 (stop-ui-server!)
 
@@ -148,6 +154,84 @@
 
 (let ((missing (http-get-text (string-append join-base "/nope"))))
   (test-equal "unknown UI paths return 404" 404 (car missing)))
+
+(stop-ui-server!)
+
+(define notes-folder "/tmp/oos-ui-unit-notes")
+(define inbox-folder "/tmp/oos-ui-unit-inbox")
+(ensure-directory notes-folder)
+(ensure-directory inbox-folder)
+(write-text-file (string-append notes-folder "/note.txt") "shared notes\n")
+(write-text-file (string-append inbox-folder "/inbox.txt") "joined inbox\n")
+
+(status-reset!)
+(status-init! `((mode . "multi")
+                (folder . ,notes-folder)
+                (access . "read-write")
+                (attached . #t)
+                (veilid-state . "AttachedGood")
+                (public-internet-ready . #t)
+                (route-ready . #t)
+                (route-bytes . 128)
+                (dht-record . "VLD0:multi-record")
+                (dht-published . #t)
+                (dht-status . "published")))
+(status-upsert-folder! "notes"
+                       `((id . "notes")
+                         (name . "Notes")
+                         (mode . "share")
+                         (path . ,notes-folder)
+                         (access . "read-write")))
+(status-set-folder! "notes" 'sturdyref-ro "ocapn://multi.veilid/s/notes-ro?dht=abc")
+(status-set-folder! "notes" 'sturdyref-rw "ocapn://multi.veilid/s/notes-rw?dht=abc")
+(status-upsert-folder! "inbox"
+                       `((id . "inbox")
+                         (name . "Inbox")
+                         (mode . "join")
+                         (path . ,inbox-folder)
+                         (access . "read-only")
+                         (sturdyref-connected . "ocapn://remote.veilid/s/inbox?dht=def")))
+(status-log! "share" "Notes: minted sturdyrefs" "notes")
+(status-log! "synced" "Inbox: pull inbox.txt" "inbox")
+
+(define multi-port (start-ui-server! 0))
+(define multi-base (string-append "http://127.0.0.1:" (number->string multi-port)))
+
+(let* ((reply (http-get-text (string-append multi-base "/api/status")))
+       (payload (json-decode (cdr reply)))
+       (folders (alist-ref* payload "folders"))
+       (notes (and (vector? folders) (> (vector-length folders) 0) (vector-ref folders 0)))
+       (inbox (and (vector? folders) (> (vector-length folders) 1) (vector-ref folders 1)))
+       (notes-refs (and notes (alist-ref* notes "sturdyrefs")))
+       (inbox-refs (and inbox (alist-ref* inbox "sturdyrefs")))
+       (notes-files (and notes (alist-ref* notes "files")))
+       (inbox-files (and inbox (alist-ref* inbox "files"))))
+  (test-equal "multi-folder status endpoint succeeds" 200 (car reply))
+  (test-equal "multi-folder status reports multi mode" "multi" (alist-ref* payload "mode"))
+  (test-assert "multi-folder status lists both folders"
+    (and (vector? folders) (= (vector-length folders) 2)))
+  (test-equal "multi-folder status keeps the notes folder name" "Notes" (alist-ref* notes "name"))
+  (test-equal "multi-folder status keeps the notes share mode" "share" (alist-ref* notes "mode"))
+  (test-equal "multi-folder status includes the notes read-only sturdyref"
+    "ocapn://multi.veilid/s/notes-ro?dht=abc"
+    (alist-ref* notes-refs "read_only"))
+  (test-equal "multi-folder status includes the notes read-write sturdyref"
+    "ocapn://multi.veilid/s/notes-rw?dht=abc"
+    (alist-ref* notes-refs "read_write"))
+  (test-equal "multi-folder status keeps the inbox join mode" "join" (alist-ref* inbox "mode"))
+  (test-equal "multi-folder status includes the inbox connected sturdyref"
+    "ocapn://remote.veilid/s/inbox?dht=def"
+    (alist-ref* inbox-refs "connected"))
+  (test-assert "multi-folder status lists notes files"
+    (and (vector? notes-files) (> (vector-length notes-files) 0)))
+  (test-assert "multi-folder status lists inbox files"
+    (and (vector? inbox-files) (> (vector-length inbox-files) 0)))
+  (test-equal "multi-folder notes files stay isolated from inbox"
+    "note.txt"
+    (alist-ref* (vector-ref notes-files 0) "path"))
+  (test-equal "multi-folder inbox files stay isolated from notes"
+    "inbox.txt"
+    (alist-ref* (vector-ref inbox-files 0) "path")))
 
 (stop-ui-server!)
 (status-reset!)

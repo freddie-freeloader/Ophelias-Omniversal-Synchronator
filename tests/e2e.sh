@@ -20,6 +20,9 @@ cleanup() {
   stop_pid "${JOIN_PID:-}"
   stop_pid "${RO_PID:-}"
   stop_pid "${RO_BRIDGE_PID:-}"
+  stop_pid "${MULTI_A_PID:-}"
+  stop_pid "${MULTI_B_PID:-}"
+  stop_pid "${MULTI_C_PID:-}"
   # bin/synchronator starts a bridge and a Guile child; reap anything still
   # attached to this test workdir.
   pkill -f "$WORKDIR" 2>/dev/null || true
@@ -102,6 +105,58 @@ print(f"{mode} UI ok on {port}")
 PY
 }
 
+check_multi_ui() {
+  port=$1
+  python3 - "$port" <<'PY'
+import json, sys, urllib.request
+port = sys.argv[1]
+base = f"http://127.0.0.1:{port}"
+html = urllib.request.urlopen(base + "/", timeout=5).read().decode()
+if "/elm.js" not in html or "/flowers.css" not in html:
+    raise SystemExit("multi-folder dashboard HTML is missing Elm or Flowers assets")
+status = json.load(urllib.request.urlopen(base + "/api/status", timeout=5))
+if status.get("mode") != "multi":
+    raise SystemExit(f"expected multi status, got {status.get('mode')}")
+folders = status.get("folders") or []
+if len(folders) < 2:
+    raise SystemExit(f"expected multiple folders, got {folders!r}")
+ids = {folder.get("id") for folder in folders}
+if "notes" not in ids or "sketches" not in ids or "inbox" not in ids:
+    raise SystemExit(f"multi-folder status is missing expected folders: {ids}")
+for folder in folders:
+    refs = folder.get("sturdyrefs") or {}
+    if folder.get("mode") == "share":
+        if not refs.get("read_only") or not refs.get("read_write"):
+            raise SystemExit(f"share folder {folder.get('id')} is missing sturdyrefs")
+    elif folder.get("mode") == "join":
+        if not refs.get("connected"):
+            raise SystemExit(f"join folder {folder.get('id')} is missing the connected sturdyref")
+    else:
+        raise SystemExit(f"unexpected folder mode {folder.get('mode')}")
+print(f"multi-folder UI ok on {port}")
+PY
+}
+
+folder_ref() {
+  refs_file=$1
+  folder_id=$2
+  kind=$3
+  python3 - "$refs_file" "$folder_id" "$kind" <<'PY'
+import sys
+path, folder_id, kind = sys.argv[1], sys.argv[2], sys.argv[3]
+current = None
+with open(path) as handle:
+    for raw in handle:
+        line = raw.strip()
+        if line.startswith("folder: "):
+            current = line.split(": ", 1)[1]
+        elif current == folder_id and line.startswith(kind + ": "):
+            print(line.split(": ", 1)[1])
+            raise SystemExit(0)
+raise SystemExit(f"missing {kind} sturdyref for {folder_id}")
+PY
+}
+
 fail() {
   echo "FAIL: $*" >&2
   echo "---- share log ----" >&2
@@ -118,6 +173,14 @@ fail() {
   cat "$WORKDIR/join-state/veilid-bridge.log" >&2 || true
   echo "---- ro log ----" >&2
   cat "$WORKDIR/ro.log" >&2 || true
+  echo "---- multi A log ----" >&2
+  cat "$WORKDIR/multi-a.log" >&2 || true
+  echo "---- multi A restart log ----" >&2
+  cat "$WORKDIR/multi-a-restart.log" >&2 || true
+  echo "---- multi B log ----" >&2
+  cat "$WORKDIR/multi-b.log" >&2 || true
+  echo "---- multi C log ----" >&2
+  cat "$WORKDIR/multi-c.log" >&2 || true
   exit 1
 }
 
@@ -324,6 +387,140 @@ if [ -e "$WORKDIR/share/nope.txt" ]; then
   fail "read-only write-file created a file on the share after restart"
 fi
 echo "read-only enforcement after restart ok"
+
+# Multi-folder config: one process shares two folders and joins a third,
+# using a single Veilid node, vat, and status UI.
+echo "starting multi-folder config peers"
+stop_pid "$SHARE_PID"
+stop_pid "$JOIN_PID"
+stop_pid "$RO_PID"
+SHARE_PID=""
+JOIN_PID=""
+RO_PID=""
+pkill -f "$WORKDIR/share-state" 2>/dev/null || true
+pkill -f "$WORKDIR/join-state" 2>/dev/null || true
+pkill -f "$WORKDIR/ro-state" 2>/dev/null || true
+sleep 2
+
+mkdir -p "$WORKDIR/multi-a-notes" "$WORKDIR/multi-a-sketches" "$WORKDIR/multi-a-inbox" \
+         "$WORKDIR/multi-b-inbox" "$WORKDIR/multi-c-notes" "$WORKDIR/multi-c-sketches"
+printf 'notes from A\n' > "$WORKDIR/multi-a-notes/note.txt"
+printf 'sketch from A\n' > "$WORKDIR/multi-a-sketches/sketch.txt"
+printf 'inbox from B\n' > "$WORKDIR/multi-b-inbox/inbox.txt"
+
+"$ROOT/bin/synchronator" share \
+  --folder "$WORKDIR/multi-b-inbox" \
+  --state "$WORKDIR/multi-b-state" \
+  --refs "$WORKDIR/multi-b-refs.txt" \
+  --listen-port 24251 \
+  --ui-port 24261 \
+  >"$WORKDIR/multi-b.log" 2>&1 &
+MULTI_B_PID=$!
+wait_for "$WORKDIR/multi-b-refs.txt" 180 || fail "inbox share peer never minted sturdyrefs"
+INBOX_RW=$(sed -n 's/^read-write: //p' "$WORKDIR/multi-b-refs.txt")
+[ -n "$INBOX_RW" ] || fail "inbox read-write sturdyref missing"
+
+cat > "$WORKDIR/multi-a.json" <<EOF
+{
+  "state": "$WORKDIR/multi-a-state",
+  "poll_interval": 1,
+  "ui": { "bind": "127.0.0.1", "port": 24262 },
+  "folders": [
+    { "id": "notes", "name": "Notes", "path": "$WORKDIR/multi-a-notes", "mode": "share" },
+    { "id": "sketches", "name": "Sketches", "path": "$WORKDIR/multi-a-sketches", "mode": "share" },
+    { "id": "inbox", "name": "Inbox", "path": "$WORKDIR/multi-a-inbox", "mode": "join",
+      "sturdyref": "$INBOX_RW", "access": "read-write" }
+  ]
+}
+EOF
+
+"$ROOT/bin/synchronator" run \
+  --config "$WORKDIR/multi-a.json" \
+  --refs "$WORKDIR/multi-a-refs.txt" \
+  --listen-port 24252 \
+  >"$WORKDIR/multi-a.log" 2>&1 &
+MULTI_A_PID=$!
+wait_for "$WORKDIR/multi-a-refs.txt" 180 || fail "multi-folder peer never minted sturdyrefs"
+NOTES_RO=$(folder_ref "$WORKDIR/multi-a-refs.txt" notes read-only) || fail "notes read-only sturdyref missing"
+NOTES_RW=$(folder_ref "$WORKDIR/multi-a-refs.txt" notes read-write) || fail "notes read-write sturdyref missing"
+SKETCH_RO=$(folder_ref "$WORKDIR/multi-a-refs.txt" sketches read-only) || fail "sketches read-only sturdyref missing"
+SKETCH_RW=$(folder_ref "$WORKDIR/multi-a-refs.txt" sketches read-write) || fail "sketches read-write sturdyref missing"
+echo "$NOTES_RW" | grep -q "dht=" || fail "notes sturdyref is not DHT-backed"
+echo "$SKETCH_RO" | grep -q "dht=" || fail "sketches sturdyref is not DHT-backed"
+[ "$NOTES_RW" != "$SKETCH_RW" ] || fail "shared folders minted the same read-write sturdyref"
+wait_content "$WORKDIR/multi-a-inbox/inbox.txt" "inbox from B" 180 || fail "multi-folder peer did not join inbox"
+check_multi_ui 24262 || fail "multi-folder status UI did not report mixed folders"
+echo "multi-folder share+join process is up"
+
+cat > "$WORKDIR/multi-c.json" <<EOF
+{
+  "state": "$WORKDIR/multi-c-state",
+  "poll_interval": 1,
+  "ui": { "bind": "127.0.0.1", "port": 24263 },
+  "folders": [
+    { "id": "notes", "name": "Notes", "path": "$WORKDIR/multi-c-notes", "mode": "join",
+      "sturdyref": "$NOTES_RW", "access": "read-write" },
+    { "id": "sketches", "name": "Sketches", "path": "$WORKDIR/multi-c-sketches", "mode": "join",
+      "sturdyref": "$SKETCH_RO", "access": "read-only" }
+  ]
+}
+EOF
+
+"$ROOT/bin/synchronator" run \
+  --config "$WORKDIR/multi-c.json" \
+  --listen-port 24253 \
+  >"$WORKDIR/multi-c.log" 2>&1 &
+MULTI_C_PID=$!
+wait_content "$WORKDIR/multi-c-notes/note.txt" "notes from A" 180 || fail "notes folder did not sync to the joining peer"
+wait_content "$WORKDIR/multi-c-sketches/sketch.txt" "sketch from A" 180 || fail "sketches folder did not sync to the read-only joiner"
+echo "multi-folder initial sync ok"
+
+printf 'created on notes joiner\n' > "$WORKDIR/multi-c-notes/from-c.txt"
+wait_content "$WORKDIR/multi-a-notes/from-c.txt" "created on notes joiner" 60 || fail "notes create did not propagate"
+if [ -e "$WORKDIR/multi-a-sketches/from-c.txt" ] || [ -e "$WORKDIR/multi-c-sketches/from-c.txt" ]; then
+  fail "notes file leaked into the sketches folder"
+fi
+if [ -e "$WORKDIR/multi-a-inbox/from-c.txt" ]; then
+  fail "notes file leaked into the inbox folder"
+fi
+echo "multi-folder isolation ok"
+
+printf 'read-only sketch write\n' > "$WORKDIR/multi-c-sketches/should-not-push.txt"
+sleep 8
+if [ -e "$WORKDIR/multi-a-sketches/should-not-push.txt" ]; then
+  fail "read-only sketches join pushed a write"
+fi
+printf 'notes still writable\n' > "$WORKDIR/multi-c-notes/still-writable.txt"
+wait_content "$WORKDIR/multi-a-notes/still-writable.txt" "notes still writable" 60 || fail "read-write notes join could not push"
+echo "per-folder read-only vs read-write ok"
+
+printf 'inbox update from A\n' > "$WORKDIR/multi-a-inbox/from-a.txt"
+wait_content "$WORKDIR/multi-b-inbox/from-a.txt" "inbox update from A" 60 || fail "joined inbox write did not propagate"
+
+echo "restarting multi-folder share peer"
+stop_pid "$MULTI_A_PID"
+MULTI_A_PID=""
+pkill -f "$WORKDIR/multi-a-state" 2>/dev/null || true
+sleep 2
+rm -f "$WORKDIR/multi-a-refs.txt"
+"$ROOT/bin/synchronator" run \
+  --config "$WORKDIR/multi-a.json" \
+  --refs "$WORKDIR/multi-a-refs.txt" \
+  --listen-port 24252 \
+  >"$WORKDIR/multi-a-restart.log" 2>&1 &
+MULTI_A_PID=$!
+wait_for "$WORKDIR/multi-a-refs.txt" 180 || fail "restarted multi-folder peer never reprinted sturdyrefs"
+NOTES_RO_RESTART=$(folder_ref "$WORKDIR/multi-a-refs.txt" notes read-only) || fail "restarted notes read-only sturdyref missing"
+NOTES_RW_RESTART=$(folder_ref "$WORKDIR/multi-a-refs.txt" notes read-write) || fail "restarted notes read-write sturdyref missing"
+SKETCH_RO_RESTART=$(folder_ref "$WORKDIR/multi-a-refs.txt" sketches read-only) || fail "restarted sketches read-only sturdyref missing"
+[ "$NOTES_RO_RESTART" = "$NOTES_RO" ] || fail "notes read-only sturdyref changed after restart"
+[ "$NOTES_RW_RESTART" = "$NOTES_RW" ] || fail "notes read-write sturdyref changed after restart"
+[ "$SKETCH_RO_RESTART" = "$SKETCH_RO" ] || fail "sketches read-only sturdyref changed after restart"
+check_multi_ui 24262 || fail "restarted multi-folder status UI did not come back"
+printf 'after multi restart\n' > "$WORKDIR/multi-a-notes/after-restart.txt"
+wait_content "$WORKDIR/multi-c-notes/after-restart.txt" "after multi restart" 240 || fail "notes joiner did not reconnect after multi-folder restart"
+wait_content "$WORKDIR/multi-a-inbox/inbox.txt" "inbox from B" 180 || fail "restarted multi-folder peer did not rejoin inbox"
+echo "multi-folder restart ok"
 
 echo "PASS: live Veilid two-peer sync"
 echo "logs in $WORKDIR"
